@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script>
+  (function(){
+    const ok=localStorage.getItem('aacdLoggedIn')==='true';
+    const session=localStorage.getItem('aacdSession');
+    const expires=Number(localStorage.getItem('aacdSessionExpires')||0);
+    if(!ok||!session||Date.now()>expires) location.replace('login.html');
+  })();
+  </script>
+  <title>Arquivos 3D | AACD 3D Connect</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"
+    }
+  }
+  </script>
+</head>
+<body class="app-body" data-page="files">
+  <aside class="sidebar" id="sidebar"></aside>
+  <header class="topbar" id="topbar"></header>
+
+  <main class="app-main files3d-page">
+    <div class="page-wrap">
+      <div class="page-head files3d-head">
+        <div>
+          <span class="eyebrow">Biblioteca digital</span>
+          <h1>Arquivos 3D</h1>
+          <p>Visualize, organize e prepare modelos tridimensionais antes de enviá-los para produção.</p>
+        </div>
+        <button class="btn btn-primary" id="openUploadBtn">＋ Novo modelo 3D</button>
+      </div>
+
+      <section class="files3d-stats" aria-label="Resumo da biblioteca 3D">
+        <article class="files3d-stat-card"><span class="files3d-stat-icon">◈</span><div><strong id="statModels">1</strong><span>Modelos salvos</span></div></article>
+        <article class="files3d-stat-card"><span class="files3d-stat-icon">⬡</span><div><strong>STL / OBJ / 3MF</strong><span>Formatos compatíveis</span></div></article>
+        <article class="files3d-stat-card"><span class="files3d-stat-icon">↻</span><div><strong>360°</strong><span>Rotação e zoom</span></div></article>
+        <article class="files3d-stat-card"><span class="files3d-stat-icon">▣</span><div><strong>WebGL</strong><span>Renderização no navegador</span></div></article>
+      </section>
+
+      <section class="files3d-workspace">
+        <article class="files3d-viewer-card card">
+          <div class="files3d-viewer-head">
+            <div>
+              <span class="files3d-kicker"><i></i> VISUALIZADOR 3D</span>
+              <h2 id="viewerTitle">Prótese de mão — demonstração</h2>
+            </div>
+            <div class="files3d-viewer-actions" aria-label="Ferramentas do visualizador">
+              <button class="viewer-tool" id="fitBtn" title="Centralizar modelo">◎ <span>Centralizar</span></button>
+              <button class="viewer-tool" id="wireBtn" title="Alternar wireframe">⌗ <span>Malha</span></button>
+              <button class="viewer-tool active" id="rotateBtn" title="Rotação automática">↻ <span>Auto</span></button>
+              <button class="viewer-tool" id="gridBtn" title="Mostrar ou ocultar grade"># <span>Grade</span></button>
+            </div>
+          </div>
+
+          <div class="files3d-stage" id="viewerStage">
+            <canvas id="modelCanvas" aria-label="Visualizador interativo do modelo 3D"></canvas>
+            <div class="files3d-stage-gradient"></div>
+            <div class="files3d-stage-hint"><span>Arraste para girar</span><span>•</span><span>Scroll para zoom</span><span>•</span><span>Botão direito para mover</span></div>
+            <div class="files3d-axis-badge"><span class="axis-x">X</span><span class="axis-y">Y</span><span class="axis-z">Z</span></div>
+            <div class="files3d-loader" id="viewerLoader"><div class="files3d-spinner"></div><span>Carregando geometria...</span></div>
+            <div class="files3d-webgl-error" id="webglError">
+              <strong>Não foi possível iniciar o visualizador 3D.</strong>
+              <span>Verifique a conexão com a internet e recarregue a página.</span>
+            </div>
+          </div>
+
+          <div class="files3d-metrics">
+            <div><span>Dimensões</span><strong id="metricDimensions">—</strong></div>
+            <div><span>Triângulos</span><strong id="metricTriangles">—</strong></div>
+            <div><span>Formato</span><strong id="metricFormat">STL</strong></div>
+            <div><span>Tamanho</span><strong id="metricSize">138 KB</strong></div>
+          </div>
+        </article>
+
+        <aside class="files3d-inspector card">
+          <div class="files3d-inspector-top">
+            <span class="eyebrow">Modelo selecionado</span>
+            <div class="files3d-file-icon" id="selectedExt">STL</div>
+            <h2 id="selectedName">protese-mao-demo.stl</h2>
+            <p id="selectedMeta">Modelo demonstrativo • pronto para visualização</p>
+          </div>
+
+          <div class="files3d-info-list">
+            <div><span>Status</span><strong class="files3d-ready"><i></i> Pronto</strong></div>
+            <div><span>Origem</span><strong id="selectedOrigin">Biblioteca AACD 3D</strong></div>
+            <div><span>Arquivo</span><strong id="selectedSize">138 KB</strong></div>
+            <div><span>Última atualização</span><strong id="selectedDate">Agora</strong></div>
+          </div>
+
+          <button class="btn btn-primary files3d-production-btn" id="sendProductionBtn">Enviar para produção →</button>
+          <div class="files3d-secondary-actions">
+            <button class="btn btn-outline btn-sm" id="downloadModelBtn">↓ Baixar</button>
+            <button class="btn btn-outline btn-sm" id="deleteModelBtn" disabled>Excluir</button>
+          </div>
+
+          <div class="files3d-note">
+            <span>ⓘ</span>
+            <p>O visualizador permite conferir a geometria do arquivo antes de vinculá-lo a uma nova solicitação.</p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="card files3d-library-card">
+        <div class="panel-title files3d-library-head">
+          <div><span class="eyebrow">Seus modelos</span><h2>Biblioteca 3D</h2></div>
+          <div class="files3d-library-tools">
+            <input type="search" id="modelSearch" placeholder="Pesquisar modelo..." aria-label="Pesquisar modelos 3D">
+            <button class="btn btn-outline btn-sm" id="libraryUploadBtn">＋ Adicionar arquivo</button>
+          </div>
+        </div>
+        <div class="files3d-library" id="modelLibrary"></div>
+        <div class="files3d-empty" id="libraryEmpty">Nenhum modelo encontrado.</div>
+      </section>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="uploadModal">
+    <div class="modal files3d-upload-modal">
+      <div class="files3d-modal-head"><div><span class="eyebrow">Novo modelo</span><h3>Adicionar arquivo 3D</h3></div><button class="files3d-modal-close" id="closeUploadBtn" aria-label="Fechar">×</button></div>
+      <div class="files3d-upload-zone" id="filesDropzone">
+        <div class="files3d-upload-icon">⇧</div>
+        <h3>Arraste seu modelo para cá</h3>
+        <p>ou clique para selecionar do computador</p>
+        <span>STL, OBJ ou 3MF • até 50 MB</span>
+        <input type="file" id="filesInput" accept=".stl,.obj,.3mf" hidden>
+      </div>
+      <div class="files3d-upload-progress" id="uploadProgress">
+        <div><strong id="uploadFileName">arquivo.stl</strong><span id="uploadPercent">0%</span></div>
+        <div class="files3d-progress-track"><i id="uploadBar"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/core.js"></script>
+  <script type="module" src="js/files3d.js"></script>
+</body>
+</html>

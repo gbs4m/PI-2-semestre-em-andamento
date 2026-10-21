@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Entrar | AACD 3D Connect</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="login-v2" data-page="login">
+  <main class="login-v2-shell">
+    <section class="login-v2-visual">
+      <img class="login-v2-bg" src="https://aacd.org.br/wp-content/uploads/2026/05/Banco-de-Imagens-AACD-2026_FT-Beto-Assem-149.jpg" alt="Profissional operando impressora 3D na Oficina Ortopédica AACD">
+      <div class="login-v2-overlay"></div>
+      <div class="login-v2-top">
+        <a class="v2-brand light" href="index.html">
+          <img src="assets/aacd-mark.jpg" alt="AACD">
+          <span><strong>AACD</strong><small>3D Connect</small></span>
+        </a>
+        <a class="login-v2-back" href="index.html"><i data-lucide="arrow-left"></i> Voltar</a>
+      </div>
+      <div class="login-v2-copy">
+        <div class="v2-kicker light"><span></span> ÁREA RESTRITA</div>
+        <h1>Tecnologia que organiza cada etapa da produção.</h1>
+        <p>Acesse o painel para acompanhar pedidos, visualizar equipamentos e iniciar novas solicitações 3D.</p>
+        <div class="login-v2-badges">
+          <span><i data-lucide="shield-check"></i> Sessão protegida</span>
+          <span><i data-lucide="printer"></i> Rede 3D</span>
+          <span><i data-lucide="activity"></i> Status em tempo real</span>
+        </div>
+      </div>
+      <div class="login-v2-photo-note">Imagem institucional AACD · Oficina Ortopédica</div>
+    </section>
+
+    <section class="login-v2-panel">
+      <div class="login-v2-card">
+        <div class="login-v2-card-head">
+          <span class="login-v2-icon"><i data-lucide="scan-face"></i></span>
+          <div><p>Bem-vindo</p><h2>Entre na sua conta</h2></div>
+        </div>
+        <p class="login-v2-sub">O dashboard só é liberado após a autenticação correta.</p>
+
+        <form id="loginForm" novalidate>
+          <label class="login-v2-field" for="email">
+            <span>E-mail</span>
+            <div><i data-lucide="mail"></i><input id="email" type="email" autocomplete="email" placeholder="nome@aacd3d.com" required></div>
+          </label>
+          <label class="login-v2-field" for="password">
+            <span>Senha</span>
+            <div><i data-lucide="lock-keyhole"></i><input id="password" type="password" autocomplete="current-password" placeholder="Digite sua senha" required><button type="button" id="togglePassword" aria-label="Mostrar senha"><i data-lucide="eye"></i></button></div>
+          </label>
+          <div class="login-v2-options">
+            <label><input type="checkbox" id="remember"> Manter conectado</label>
+            <a href="#" id="forgotLink">Esqueci a senha</a>
+          </div>
+          <button class="login-v2-submit" type="submit">Entrar no painel <i data-lucide="arrow-right"></i></button>
+        </form>
+
+        <div class="login-v2-demo">
+          <div class="login-v2-demo-icon"><i data-lucide="key-round"></i></div>
+          <div><span>Acesso de demonstração</span><strong>gabriel@aacd3d.com</strong><small>Senha: <b>AACD@2026</b></small></div>
+          <button type="button" id="fillDemo" title="Preencher login"><i data-lucide="copy"></i></button>
+        </div>
+
+        <div class="login-v2-security"><i data-lucide="shield"></i><span>Ao entrar, uma sessão local temporária é criada e o dashboard passa a ficar disponível.</span></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/core.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded',()=>{
+      window.lucide?.createIcons();
+      const pass=document.getElementById('password');
+      document.getElementById('togglePassword')?.addEventListener('click',()=>{
+        pass.type=pass.type==='password'?'text':'password';
+        window.lucide?.createIcons();
+      });
+      document.getElementById('fillDemo')?.addEventListener('click',()=>{
+        document.getElementById('email').value='gabriel@aacd3d.com';
+        document.getElementById('password').value='AACD@2026';
+      });
+    });
+  </script>
+</body>
+</html>

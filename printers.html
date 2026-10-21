@@ -1,0 +1,10 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>
+(function(){
+  const ok=localStorage.getItem('aacdLoggedIn')==='true';
+  const session=localStorage.getItem('aacdSession');
+  const expires=Number(localStorage.getItem('aacdSessionExpires')||0);
+  if(!ok||!session||Date.now()>expires) location.replace('login.html');
+})();
+</script><title>Impressoras 3D | AACD 3D Connect</title><link rel="stylesheet" href="css/style.css"></head><body class="app-body" data-page="printers"><aside class="sidebar" id="sidebar"></aside><header class="topbar" id="topbar"></header><main class="app-main"><div class="page-wrap"><div class="page-head"><div><span class="eyebrow">Rede 3D</span><h1>Impressoras 3D</h1><p>Gerencie equipamentos disponíveis para fabricação.</p></div><span class="pill status-queue">Equipamentos simulados</span></div><div class="grid grid-2" id="printersGrid"></div></div></main>
+<div class="modal-backdrop" id="printerModal" role="dialog" aria-modal="true"><div class="modal"><h3 id="modalTitle">Conectar impressora</h3><p>Confira os dados do equipamento antes de continuar.</p><div id="modalBody"></div><div class="modal-actions"><button class="btn btn-outline" id="modalCancel">Cancelar</button><button class="btn btn-primary" id="modalConnect">Conectar</button></div></div></div>
+<script src="js/core.js"></script><script src="js/printers.js"></script></body></html>

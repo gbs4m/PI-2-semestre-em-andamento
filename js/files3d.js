@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js';
+import { STLLoader } from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/STLLoader.js';
+import { OBJLoader } from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/OBJLoader.js';
+import { ThreeMFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/3MFLoader.js';
+
+const DB_NAME='aacd3d_files_db';
+const DB_VERSION=1;
+const STORE_NAME='models';
+const DEMO={
+  id:'demo-protese-mao',
+  name:'protese-mao-demo.stl',
+  ext:'stl',
+  size:141484,
+  createdAt:new Date().toISOString(),
+  origin:'demo',
+  path:'assets/models/protese-mao-demo.stl',
+  label:'Prótese de mão — demonstração'
+};
+
+let db;
+let selectedRecord=DEMO;
+let scene,camera,renderer,controls,modelRoot,grid,resizeObserver;
+let wireframe=false,autoRotate=true,gridVisible=true;
+const $=id=>document.getElementById(id);
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(DB_NAME,DB_VERSION);
+    req.onupgradeneeded=()=>{
+      const d=req.result;
+      if(!d.objectStoreNames.contains(STORE_NAME)){
+        const store=d.createObjectStore(STORE_NAME,{keyPath:'id'});
+        store.createIndex('createdAt','createdAt');
+      }
+    };
+    req.onsuccess=()=>{db=req.result;resolve(db)};
+    req.onerror=()=>reject(req.error);
+  });
+}
+function dbPut(record){return new Promise((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');tx.objectStore(STORE_NAME).put(record);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)})}
+function dbDelete(id){return new Promise((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');tx.objectStore(STORE_NAME).delete(id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error)})}
+function dbGet(id){return new Promise((resolve,reject)=>{const req=db.transaction(STORE_NAME).objectStore(STORE_NAME).get(id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+function dbAll(){return new Promise((resolve,reject)=>{const req=db.transaction(STORE_NAME).objectStore(STORE_NAME).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)})}
+
+function escapeHTML(value=''){return String(value).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
+function formatDate(iso){try{return new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'short',year:'numeric'}).format(new Date(iso))}catch{return 'Hoje'}}
+function fileExt(name){return (name.split('.').pop()||'').toLowerCase()}
+function formatBytes(bytes){return window.APP?.formatBytes(bytes)||`${Math.round(bytes/1024)} KB`}
+
+function initViewer(){
+  const canvas=$('modelCanvas');
+  const stage=$('viewerStage');
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x101318);
+  scene.fog=new THREE.Fog(0x101318,500,1200);
+
+  camera=new THREE.PerspectiveCamera(38,1,0.1,5000);
+  camera.position.set(180,150,230);
+
+  renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+  controls=new OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;
+  controls.dampingFactor=.075;
+  controls.minDistance=35;
+  controls.maxDistance=1200;
+  controls.autoRotate=true;
+  controls.autoRotateSpeed=1.25;
+
+  scene.add(new THREE.HemisphereLight(0xf7fbff,0x2a1821,2.5));
+  const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(180,260,200);key.castShadow=true;scene.add(key);
+  const rim=new THREE.DirectionalLight(0xd61542,2.1);rim.position.set(-180,80,-160);scene.add(rim);
+  const warm=new THREE.PointLight(0xffa92e,18,650);warm.position.set(80,-40,100);scene.add(warm);
+
+  grid=new THREE.GridHelper(500,20,0x4c5664,0x252b33);grid.position.y=-90;scene.add(grid);
+
+  modelRoot=new THREE.Group();scene.add(modelRoot);
+
+  const resize=()=>{
+    const rect=stage.getBoundingClientRect();
+    const width=Math.max(1,rect.width),height=Math.max(1,rect.height);
+    renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();
+  };
+  resize();
+  resizeObserver=new ResizeObserver(resize);resizeObserver.observe(stage);
+
+  const animate=()=>{requestAnimationFrame(animate);controls.autoRotate=autoRotate;controls.update();renderer.render(scene,camera)};
+  animate();
+}
+
+function clearModel(){
+  while(modelRoot.children.length){
+    const child=modelRoot.children[0];
+    modelRoot.remove(child);
+    child.traverse?.(o=>{
+      if(o.geometry)o.geometry.dispose?.();
+      if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose?.())}
+    });
+  }
+}
+
+function materialForModel(){return new THREE.MeshPhysicalMaterial({color:0xd71945,metalness:.08,roughness:.34,clearcoat:.28,clearcoatRoughness:.35,side:THREE.DoubleSide,wireframe})}
+function applyMaterial(object){object.traverse(o=>{if(o.isMesh){o.material=materialForModel();o.castShadow=true;o.receiveShadow=true}})}
+
+function normalizeAndFit(object){
+  const box=new THREE.Box3().setFromObject(object);
+  const size=new THREE.Vector3();const center=new THREE.Vector3();box.getSize(size);box.getCenter(center);
+  object.position.sub(center);
+  const maxDim=Math.max(size.x,size.y,size.z)||1;
+  const target=190;
+  const scale=target/maxDim;object.scale.setScalar(scale);
+  object.rotation.x=-Math.PI/2;
+  object.updateMatrixWorld(true);
+
+  const normalizedBox=new THREE.Box3().setFromObject(object);
+  const normalizedSize=new THREE.Vector3();normalizedBox.getSize(normalizedSize);
+  const normalizedCenter=new THREE.Vector3();normalizedBox.getCenter(normalizedCenter);
+  object.position.sub(normalizedCenter);
+  object.position.y+=8;
+  object.updateMatrixWorld(true);
+
+  const originalDims=[size.x,size.y,size.z].map(v=>Math.abs(v));
+  $('metricDimensions').textContent=originalDims.every(Number.isFinite)?`${originalDims[0].toFixed(1)} × ${originalDims[1].toFixed(1)} × ${originalDims[2].toFixed(1)} mm`:'—';
+  let triangles=0;object.traverse(o=>{if(o.isMesh&&o.geometry){const g=o.geometry;triangles+=g.index?g.index.count/3:(g.attributes.position?.count||0)/3}});
+  $('metricTriangles').textContent=Math.round(triangles).toLocaleString('pt-BR');
+
+  fitCamera();
+}
+
+function fitCamera(){
+  if(!modelRoot.children.length)return;
+  const box=new THREE.Box3().setFromObject(modelRoot);const size=new THREE.Vector3();const center=new THREE.Vector3();box.getSize(size);box.getCenter(center);
+  const maxSize=Math.max(size.x,size.y,size.z)||180;
+  const fov=THREE.MathUtils.degToRad(camera.fov);let distance=maxSize/(2*Math.tan(fov/2));distance*=1.8;
+  camera.position.set(center.x+distance*.72,center.y+distance*.55,center.z+distance);
+  camera.near=Math.max(.1,distance/100);camera.far=distance*20;camera.updateProjectionMatrix();
+  controls.target.copy(center);controls.update();controls.saveState();
+}
+
+async function parseRecord(record){
+  let buffer;
+  if(record.origin==='demo'){
+    const res=await fetch(record.path);if(!res.ok)throw new Error('Falha ao abrir o modelo de demonstração.');buffer=await res.arrayBuffer();
+  }else{
+    const stored=record.blob?record:await dbGet(record.id);if(!stored?.blob)throw new Error('O arquivo não está mais disponível.');buffer=await stored.blob.arrayBuffer();
+  }
+  const ext=record.ext||fileExt(record.name);
+  if(ext==='stl'){
+    const geometry=new STLLoader().parse(buffer);geometry.computeVertexNormals();
+    return new THREE.Mesh(geometry,materialForModel());
+  }
+  if(ext==='obj'){
+    const text=new TextDecoder().decode(buffer);const obj=new OBJLoader().parse(text);applyMaterial(obj);return obj;
+  }
+  if(ext==='3mf'){
+    const group=new ThreeMFLoader().parse(buffer);applyMaterial(group);return group;
+  }
+  throw new Error('Formato não compatível com o visualizador.');
+}
+
+async function loadRecord(record){
+  selectedRecord=record;
+  updateInspector(record);
+  $('viewerLoader').classList.add('show');$('webglError').classList.remove('show');
+  clearModel();
+  try{
+    const object=await parseRecord(record);applyMaterial(object);modelRoot.add(object);normalizeAndFit(object);
+  }catch(err){
+    console.error(err);$('webglError').classList.add('show');window.APP?.toast(err.message||'Não foi possível abrir o modelo.','error',4200);
+  }finally{$('viewerLoader').classList.remove('show')}
+}
+
+function updateInspector(record){
+  const ext=(record.ext||fileExt(record.name)).toUpperCase();
+  $('viewerTitle').textContent=record.label||record.name.replace(/\.[^.]+$/,'').replace(/[-_]/g,' ');
+  $('selectedExt').textContent=ext;
+  $('selectedName').textContent=record.name;
+  $('selectedMeta').textContent=record.origin==='demo'?'Modelo demonstrativo • pronto para visualização':'Arquivo salvo no navegador • pronto para visualização';
+  $('selectedOrigin').textContent=record.origin==='demo'?'Biblioteca AACD 3D':'Upload local';
+  $('selectedSize').textContent=formatBytes(record.size||0);
+  $('selectedDate').textContent=record.origin==='demo'?'Demonstração':formatDate(record.createdAt);
+  $('metricFormat').textContent=ext;$('metricSize').textContent=formatBytes(record.size||0);
+  $('deleteModelBtn').disabled=record.origin==='demo';
+  document.querySelectorAll('.files3d-model-card').forEach(card=>card.classList.toggle('selected',card.dataset.id===record.id));
+}
+
+async function renderLibrary(filter=''){
+  const uploads=await dbAll();
+  const records=[DEMO,...uploads.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt))];
+  const q=filter.trim().toLowerCase();
+  const shown=records.filter(r=>r.name.toLowerCase().includes(q));
+  $('statModels').textContent=records.length;
+  $('libraryEmpty').classList.toggle('show',shown.length===0);
+  $('modelLibrary').innerHTML=shown.map((r,i)=>{
+    const ext=(r.ext||fileExt(r.name)).toUpperCase();
+    return `<button class="files3d-model-card ${r.id===selectedRecord.id?'selected':''}" data-id="${escapeHTML(r.id)}" type="button">
+      <div class="files3d-model-preview"><div class="files3d-model-shape shape-${i%4}"><span></span><i></i><b></b></div><span class="files3d-ext-badge">${ext}</span></div>
+      <div class="files3d-model-copy"><strong>${escapeHTML(r.name)}</strong><span>${formatBytes(r.size||0)} • ${r.origin==='demo'?'Demonstração':formatDate(r.createdAt)}</span></div>
+      <span class="files3d-model-arrow">›</span>
+    </button>`;
+  }).join('');
+  $('modelLibrary').querySelectorAll('.files3d-model-card').forEach(card=>card.addEventListener('click',async()=>{
+    const id=card.dataset.id;const record=id===DEMO.id?DEMO:await dbGet(id);if(record)loadRecord(record);
+  }));
+}
+
+async function handleUpload(file){
+  if(!file)return;
+  const ext=fileExt(file.name);
+  if(!['stl','obj','3mf'].includes(ext)){window.APP.toast('Use arquivos STL, OBJ ou 3MF.','error');return}
+  if(file.size>50*1024*1024){window.APP.toast('O arquivo deve ter no máximo 50 MB.','error');return}
+  $('uploadFileName').textContent=file.name;$('uploadProgress').classList.add('show');$('uploadBar').style.width='10%';$('uploadPercent').textContent='10%';
+  const id=(crypto.randomUUID?.()||`model-${Date.now()}`);
+  const record={id,name:file.name,ext,size:file.size,createdAt:new Date().toISOString(),origin:'upload',blob:file};
+  try{
+    await new Promise(r=>setTimeout(r,180));$('uploadBar').style.width='55%';$('uploadPercent').textContent='55%';
+    await dbPut(record);await new Promise(r=>setTimeout(r,180));$('uploadBar').style.width='100%';$('uploadPercent').textContent='100%';
+    await renderLibrary();await loadRecord(record);window.APP.toast('Modelo 3D adicionado à biblioteca.','success');
+    setTimeout(closeUpload,420);
+  }catch(err){console.error(err);window.APP.toast('Não foi possível salvar o arquivo no navegador.','error')}
+}
+
+function openUpload(){ $('uploadModal').classList.add('open');$('uploadProgress').classList.remove('show');$('uploadBar').style.width='0';$('filesInput').value=''; }
+function closeUpload(){ $('uploadModal').classList.remove('open'); }
+
+async function downloadSelected(){
+  if(selectedRecord.origin==='demo'){
+    const a=document.createElement('a');a.href=selectedRecord.path;a.download=selectedRecord.name;document.body.appendChild(a);a.click();a.remove();return;
+  }
+  const record=await dbGet(selectedRecord.id);if(!record?.blob)return;
+  const url=URL.createObjectURL(record.blob);const a=document.createElement('a');a.href=url;a.download=record.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+async function deleteSelected(){
+  if(selectedRecord.origin==='demo')return;
+  if(!confirm(`Excluir ${selectedRecord.name} da biblioteca 3D?`))return;
+  await dbDelete(selectedRecord.id);selectedRecord=DEMO;await renderLibrary();await loadRecord(DEMO);window.APP.toast('Modelo removido da biblioteca.','success');
+}
+
+function sendToProduction(){
+  const payload={id:selectedRecord.id,name:selectedRecord.name,size:selectedRecord.size,ext:selectedRecord.ext||fileExt(selectedRecord.name),source:selectedRecord.origin,selectedAt:new Date().toISOString()};
+  localStorage.setItem('aacd3d_selected_model',JSON.stringify(payload));
+  window.APP.toast('Modelo vinculado à nova solicitação.','success',900);
+  setTimeout(()=>location.href='new-request.html',360);
+}
+
+function bindUI(){
+  $('openUploadBtn').addEventListener('click',openUpload);$('libraryUploadBtn').addEventListener('click',openUpload);$('closeUploadBtn').addEventListener('click',closeUpload);
+  $('uploadModal').addEventListener('click',e=>{if(e.target===$('uploadModal'))closeUpload()});
+  const zone=$('filesDropzone'),input=$('filesInput');zone.addEventListener('click',()=>input.click());input.addEventListener('change',()=>handleUpload(input.files[0]));
+  ['dragenter','dragover'].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.add('dragover')}));
+  ['dragleave','drop'].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.remove('dragover')}));zone.addEventListener('drop',e=>handleUpload(e.dataTransfer.files[0]));
+  $('modelSearch').addEventListener('input',e=>renderLibrary(e.target.value));
+  $('fitBtn').addEventListener('click',fitCamera);
+  $('wireBtn').addEventListener('click',e=>{wireframe=!wireframe;e.currentTarget.classList.toggle('active',wireframe);modelRoot.traverse(o=>{if(o.isMesh&&o.material)o.material.wireframe=wireframe})});
+  $('rotateBtn').addEventListener('click',e=>{autoRotate=!autoRotate;e.currentTarget.classList.toggle('active',autoRotate)});
+  $('gridBtn').addEventListener('click',e=>{gridVisible=!gridVisible;grid.visible=gridVisible;e.currentTarget.classList.toggle('active',gridVisible)});$('gridBtn').classList.add('active');
+  $('sendProductionBtn').addEventListener('click',sendToProduction);$('downloadModelBtn').addEventListener('click',downloadSelected);$('deleteModelBtn').addEventListener('click',deleteSelected);
+}
+
+async function boot(){
+  try{await openDB();initViewer();bindUI();await renderLibrary();await loadRecord(DEMO)}catch(err){console.error(err);$('webglError')?.classList.add('show');window.APP?.toast('Falha ao iniciar o módulo 3D.','error',5000)}
+}
+
+document.addEventListener('DOMContentLoaded',boot);

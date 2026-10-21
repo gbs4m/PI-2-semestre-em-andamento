@@ -1,0 +1,8 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>
+(function(){
+  const ok=localStorage.getItem('aacdLoggedIn')==='true';
+  const session=localStorage.getItem('aacdSession');
+  const expires=Number(localStorage.getItem('aacdSessionExpires')||0);
+  if(!ok||!session||Date.now()>expires) location.replace('login.html');
+})();
+</script><title>Meus pedidos | AACD 3D Connect</title><link rel="stylesheet" href="css/style.css"></head><body class="app-body" data-page="orders"><aside class="sidebar" id="sidebar"></aside><header class="topbar" id="topbar"></header><main class="app-main"><div class="page-wrap"><div class="page-head"><div><span class="eyebrow">Produção</span><h1>Meus pedidos</h1><p>Pesquise, filtre e acompanhe o progresso das solicitações.</p></div><a class="btn btn-primary" href="new-request.html">＋ Nova solicitação</a></div><section class="card panel"><div class="panel-title"><div class="filters"><button class="filter-btn active" data-filter="all">Todos</button><button class="filter-btn" data-filter="queue">Na fila</button><button class="filter-btn" data-filter="production">Em produção</button><button class="filter-btn" data-filter="done">Concluído</button></div><input id="orderSearch" type="search" placeholder="Pesquisar pedido..." style="border:1px solid var(--border);border-radius:12px;padding:10px 13px;min-width:230px"></div><div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Prótese</th><th>Impressora</th><th>Data</th><th>Status</th><th>Progresso</th><th>Ações</th></tr></thead><tbody id="ordersBody"></tbody></table></div></section></div></main><script src="js/core.js"></script><script src="js/orders.js"></script></body></html>
