@@ -1,0 +1,75 @@
+.app-body [hidden]{display:none!important}
+.operation-dialog{width:min(560px,calc(100vw - 36px));max-height:85vh;overflow:auto;border:1px solid var(--border);border-radius:22px;padding:30px;color:var(--text);box-shadow:0 24px 90px #251b3b40;background:#fff}
+.operation-dialog::backdrop{background:#231b2b80;backdrop-filter:blur(4px)}
+.operation-dialog h2{font-size:1.5rem;margin:0 0 16px}
+.operation-dialog p,.operation-dialog li{font-size:.88rem;line-height:1.8}
+.operation-dialog .sim-control-actions{margin-top:24px}
+.side-nav a.partner-inbox-link{position:relative;background:#fff0f2;color:#ad1235;border:1px solid #f2d1da;gap:10px}
+.side-nav a.partner-inbox-link>span:nth-child(2){flex:1;font-weight:800;line-height:1.35;font-size:.8rem}
+.side-nav a.partner-inbox-link.active,.side-nav a.partner-inbox-link.has-pending{background:#b31035;color:#fff;border-color:#b31035;box-shadow:0 6px 15px #b310351c}
+.partner-inbox-count{display:grid;place-items:center;min-width:24px;height:24px;padding:0 5px;background:#fff;color:#b31035;border-radius:8px;font-size:.74rem}
+.status-pending{background:#fff1d9;color:#8a5b12}
+.production-inbox-banner{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:24px 27px;margin:0 0 24px;border:1px solid #efcfda;border-radius:18px;background:linear-gradient(110deg,#fff1f4,#fffaf6);color:#832039}
+.production-inbox-banner h2{font-size:1.2rem;margin:5px 0 7px;letter-spacing:-.025em}
+.production-inbox-banner p{margin:0;font-size:.8rem;line-height:1.6;color:#a36e78}
+.production-inbox-banner small{font-size:.63rem;letter-spacing:.12em;font-weight:800}
+.production-inbox-banner a{flex-shrink:0}
+.production-tabs{display:flex;gap:8px;margin-bottom:23px;flex-wrap:wrap}
+.production-tabs a{padding:12px 17px;border:1px solid var(--border);border-radius:12px;color:var(--muted);font-size:.82rem;font-weight:800;background:#fff}
+.production-tabs a.active{background:#b31035;border-color:#b31035;color:#fff}
+.production-mode{font-size:.75rem;color:var(--muted);margin:-8px 0 23px;line-height:1.7}
+.sim-printer{padding:23px;min-width:0}
+.sim-printer-top{display:flex;align-items:start;justify-content:space-between;gap:12px}
+.sim-printer-top h2{font-size:1.1rem;margin:0 0 6px}
+.sim-printer-top p{font-size:.78rem;color:var(--muted);margin:0;line-height:1.5}
+.sim-connection{display:inline-flex;gap:6px;align-items:center;font-size:.7rem;color:#968980;margin:12px 0}
+.sim-connection:before{content:'';width:7px;height:7px;border-radius:50%;background:#b8aba4}
+.sim-connection.connected{color:#238653}.sim-connection.connected:before{background:#36a56a;box-shadow:0 0 0 4px #36a56a12}
+.sim-machine{position:relative;height:170px;overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 50% 100%,#4d2633,transparent 65%),#181e29;margin:5px 0 18px}
+.sim-machine-frame{position:absolute;inset:23px 18%;border:7px solid #778496;border-bottom-width:12px;border-radius:5px}
+.sim-machine-frame:after{content:'';position:absolute;left:5%;right:5%;top:20px;height:5px;background:#3c4555}
+.sim-machine-bed{position:absolute;left:18%;right:18%;bottom:29px;height:8px;border-radius:2px;background:#a1aebc;box-shadow:0 7px 0 #313b4a}
+.sim-machine-part{position:absolute;bottom:37px;left:40%;width:20%;height:calc(8px + var(--job-progress,0)*.65px);max-height:72px;border-radius:6px 6px 0 0;background:repeating-linear-gradient(0deg,#d91e51 0 3px,#ac123a 3px 4px);transition:height 1s linear}
+.sim-machine-head{position:absolute;width:28px;height:22px;left:calc(50% - 14px);top:43px;background:#dce5ef;border-radius:4px;z-index:1}
+.sim-machine-head:after{content:'';position:absolute;left:9px;bottom:-10px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:10px solid #f1bc68}
+.sim-machine.running .sim-machine-head{animation:sim-head 1.6s linear infinite alternate}
+.sim-machine.running .sim-machine-head:before{content:'';position:absolute;top:30px;left:13px;width:2px;height:42px;background:#df3960;opacity:.6}
+.sim-machine-caption{position:absolute;left:12px;bottom:9px;color:#c7cdda;font-size:.6rem;letter-spacing:.08em;text-transform:uppercase}
+@keyframes sim-head{from{transform:translateX(-48px)}to{transform:translateX(48px)}}
+.sim-job-title{display:block;font-size:.86rem;overflow-wrap:anywhere;min-height:20px;margin-bottom:6px}
+.sim-job-note{font-size:.74rem;color:var(--muted);display:block;min-height:20px;margin-bottom:12px}
+.sim-progress-label{display:flex;justify-content:space-between;gap:12px;font-size:.74rem;color:var(--muted);margin-bottom:7px}
+.sim-printer .progress{margin-bottom:16px}
+.sim-printer-meta{display:flex;justify-content:space-between;gap:12px;margin:17px 0;font-size:.74rem;color:var(--muted)}
+.sim-printer-actions{display:flex;gap:9px;flex-wrap:wrap}
+.sim-control{margin-top:28px;scroll-margin-top:95px;padding:28px;min-width:0}
+.sim-control-head{display:flex;align-items:start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.sim-control-head h2{font-size:1.45rem;margin:5px 0 7px;letter-spacing:-.035em}
+.sim-control-head p{font-size:.82rem;margin:0;color:var(--muted)}
+.sim-control-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.sim-control-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px}
+.sim-active-job{padding:22px;border:1px solid var(--border);border-radius:16px;background:#faf8f6;min-width:0}
+.sim-active-job h3{font-size:1.1rem;line-height:1.5;margin:12px 0 8px;overflow-wrap:anywhere}
+.sim-active-job p{font-size:.78rem;color:var(--muted);line-height:1.6}
+.sim-telemetry{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:20px 0}
+.sim-telemetry div{border:1px solid var(--border);padding:14px 10px;border-radius:11px;background:#fff}
+.sim-telemetry span{display:block;font-size:.63rem;color:var(--muted);margin-bottom:7px}
+.sim-telemetry strong{font-size:1rem}
+.sim-queue-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.sim-queue-heading h3{font-size:1rem;margin:0}
+.sim-queue-list{display:grid;gap:10px;margin:0 0 20px;padding:0;list-style:none}
+.sim-queue-list li{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--border);border-radius:12px;background:#fff;min-width:0}
+.sim-queue-position{display:grid;place-items:center;width:30px;height:30px;flex-shrink:0;border-radius:9px;background:#fff0f2;color:#b31035;font-weight:800;font-size:.78rem}
+.sim-queue-list li>div{min-width:0;flex:1}.sim-queue-list strong{display:block;font-size:.8rem;overflow-wrap:anywhere}
+.sim-queue-list small{display:block;color:var(--muted);font-size:.7rem;margin-top:5px}
+.sim-queue-empty{padding:20px;border:1px dashed #ded4ce;border-radius:12px;color:var(--muted);font-size:.8rem;line-height:1.6}
+.sim-transfer{padding:18px;border-radius:13px;background:#f5f1ed;margin-top:20px}
+.sim-transfer label{display:block;font-weight:800;font-size:.77rem;margin-bottom:9px}
+.sim-transfer select{width:100%;padding:11px;border:1px solid var(--border);border-radius:9px;background:#fff;font:inherit;font-size:.78rem;margin-bottom:12px}
+.sim-finished{font-size:.75rem;color:#38825d;line-height:1.8;margin-top:18px}
+.review-success{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:19px 22px;margin-bottom:22px;border:1px solid #cbe4d2;border-radius:14px;background:#edf8f0;color:#2c7148;font-size:.83rem;line-height:1.7}
+.review-success[hidden],.sim-control[hidden]{display:none!important}
+.machine-animation:not(.is-running) .head,.machine-animation:not(.is-running) .part{animation-play-state:paused!important}
+@media(max-width:950px){.sim-control-grid{grid-template-columns:1fr}.production-inbox-banner{align-items:start}.production-inbox-banner h2{font-size:1.05rem}}
+@media(max-width:600px){.production-inbox-banner{flex-direction:column;padding:22px}.sim-control{padding:20px}.sim-printer{padding:20px}.sim-control-actions .btn{font-size:.7rem}.sim-telemetry{gap:6px}.sim-telemetry strong{font-size:.88rem}.review-success{flex-direction:column;align-items:start}}
+@media(prefers-reduced-motion:reduce){.sim-machine-head{animation:none!important}.sim-machine-part{transition:none}}

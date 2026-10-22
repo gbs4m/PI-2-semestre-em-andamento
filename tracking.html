@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acompanhamento | AACD 3D Connect</title><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/production.css"><link rel="stylesheet" href="css/experience.css"><link rel="stylesheet" href="css/accessibility.css"></head>
+<body class="app-body" data-page="tracking">
+  <aside class="sidebar" id="sidebar"></aside><header class="topbar" id="topbar"></header>
+  <main class="app-main"><div class="page-wrap">
+    <div class="page-head"><div><span class="eyebrow">Cada etapa, em um só lugar</span><h1>Acompanhamento</h1><p>Da solicitação à entrega: acompanhe o progresso e os itens que já foram concluídos.</p></div><a class="btn btn-primary" href="partner-review.html">Analisar solicitações →</a></div>
+    <nav class="production-tabs" aria-label="Etapas da produção"><a href="partner-review.html">Solicitações de parceiros</a><a href="printers.html">Impressoras e filas</a><a href="tracking.html" class="active" aria-current="page">Acompanhamento</a><a href="orders.html">Pedidos de produção</a></nav>
+    <section class="tracking-summary" aria-label="Resumo das solicitações"><article><strong id="trackingTotal">0</strong><span>Total de solicitações</span></article><article><strong id="trackingPending">0</strong><span>Em análise ou na fila</span></article><article><strong id="trackingActive">0</strong><span>Em produção</span></article><article><strong id="trackingDone">0</strong><span>Concluídas</span></article></section>
+    <div class="tracking-toolbar"><div class="filters" role="group" aria-label="Filtrar solicitações"><button class="filter-btn active" data-tracking-filter="all" aria-pressed="true">Todas</button><button class="filter-btn" data-tracking-filter="Aguardando análise" aria-pressed="false">Em análise</button><button class="filter-btn" data-tracking-filter="queue" aria-pressed="false">Na fila</button><button class="filter-btn" data-tracking-filter="production" aria-pressed="false">Em produção</button><button class="filter-btn" data-tracking-filter="done" aria-pressed="false">Concluídas</button></div><input type="search" id="trackingSearch" placeholder="Pesquisar item ou solicitação..." aria-label="Pesquisar solicitações"></div>
+    <section class="tracking-list" id="trackingList" aria-label="Andamento das solicitações"></section>
+  </div></main>
+  <script src="js/core.js"></script><script src="js/accessibility.js"></script><script src="js/production.js"></script><script src="js/partner-core.js"></script><script src="js/tracking.js"></script>
+</body>
+</html>

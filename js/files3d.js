@@ -9,13 +9,13 @@ const DB_VERSION=1;
 const STORE_NAME='models';
 const DEMO={
   id:'demo-protese-mao',
-  name:'protese-mao-demo.stl',
+  name:'protese-mao.stl',
   ext:'stl',
   size:141484,
   createdAt:new Date().toISOString(),
   origin:'demo',
   path:'assets/models/protese-mao-demo.stl',
-  label:'Prótese de mão — demonstração'
+  label:'Prótese de mão personalizada'
 };
 
 let db;
@@ -23,8 +23,10 @@ let selectedRecord=DEMO;
 let scene,camera,renderer,controls,modelRoot,grid,resizeObserver;
 let wireframe=false,autoRotate=true,gridVisible=true;
 const $=id=>document.getElementById(id);
+window.addEventListener('aacd:accessibility',event=>{if(event.detail.reduced){autoRotate=false;if(controls)controls.autoRotate=false;$('rotateBtn')?.classList.remove('active')}});
 
-function openDB(){
+async function openDB(){
+  await APP.ready;
   return new Promise((resolve,reject)=>{
     const req=indexedDB.open(DB_NAME,DB_VERSION);
     req.onupgradeneeded=()=>{
@@ -69,7 +71,7 @@ function initViewer(){
   controls.dampingFactor=.075;
   controls.minDistance=35;
   controls.maxDistance=1200;
-  controls.autoRotate=true;
+  controls.autoRotate=autoRotate;
   controls.autoRotateSpeed=1.25;
 
   scene.add(new THREE.HemisphereLight(0xf7fbff,0x2a1821,2.5));
@@ -145,7 +147,7 @@ function fitCamera(){
 async function parseRecord(record){
   let buffer;
   if(record.origin==='demo'){
-    const res=await fetch(record.path);if(!res.ok)throw new Error('Falha ao abrir o modelo de demonstração.');buffer=await res.arrayBuffer();
+    const res=await fetch(record.path);if(!res.ok)throw new Error('Não foi possível abrir o modelo da biblioteca.');buffer=await res.arrayBuffer();
   }else{
     const stored=record.blob?record:await dbGet(record.id);if(!stored?.blob)throw new Error('O arquivo não está mais disponível.');buffer=await stored.blob.arrayBuffer();
   }
@@ -180,10 +182,10 @@ function updateInspector(record){
   $('viewerTitle').textContent=record.label||record.name.replace(/\.[^.]+$/,'').replace(/[-_]/g,' ');
   $('selectedExt').textContent=ext;
   $('selectedName').textContent=record.name;
-  $('selectedMeta').textContent=record.origin==='demo'?'Modelo demonstrativo • pronto para visualização':'Arquivo salvo no navegador • pronto para visualização';
+  $('selectedMeta').textContent=record.origin==='demo'?'Modelo da biblioteca • pronto para visualização':'Modelo disponível para visualização';
   $('selectedOrigin').textContent=record.origin==='demo'?'Biblioteca AACD 3D':'Upload local';
   $('selectedSize').textContent=formatBytes(record.size||0);
-  $('selectedDate').textContent=record.origin==='demo'?'Demonstração':formatDate(record.createdAt);
+  $('selectedDate').textContent=record.origin==='demo'?'Biblioteca AACD':formatDate(record.createdAt);
   $('metricFormat').textContent=ext;$('metricSize').textContent=formatBytes(record.size||0);
   $('deleteModelBtn').disabled=record.origin==='demo';
   document.querySelectorAll('.files3d-model-card').forEach(card=>card.classList.toggle('selected',card.dataset.id===record.id));
@@ -200,7 +202,7 @@ async function renderLibrary(filter=''){
     const ext=(r.ext||fileExt(r.name)).toUpperCase();
     return `<button class="files3d-model-card ${r.id===selectedRecord.id?'selected':''}" data-id="${escapeHTML(r.id)}" type="button">
       <div class="files3d-model-preview"><div class="files3d-model-shape shape-${i%4}"><span></span><i></i><b></b></div><span class="files3d-ext-badge">${ext}</span></div>
-      <div class="files3d-model-copy"><strong>${escapeHTML(r.name)}</strong><span>${formatBytes(r.size||0)} • ${r.origin==='demo'?'Demonstração':formatDate(r.createdAt)}</span></div>
+      <div class="files3d-model-copy"><strong>${escapeHTML(r.name)}</strong><span>${formatBytes(r.size||0)} • ${r.origin==='demo'?'Biblioteca AACD':formatDate(r.createdAt)}</span></div>
       <span class="files3d-model-arrow">›</span>
     </button>`;
   }).join('');

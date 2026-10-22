@@ -12,7 +12,7 @@
   })();
   </script>
   <title>Arquivos 3D | AACD 3D Connect</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/production.css">
   <script type="importmap">
   {
     "imports": {
@@ -21,6 +21,8 @@
     }
   }
   </script>
+<link rel="stylesheet" href="css/experience.css">
+<link rel="stylesheet" href="css/accessibility.css">
 </head>
 <body class="app-body" data-page="files">
   <aside class="sidebar" id="sidebar"></aside>
@@ -49,7 +51,7 @@
           <div class="files3d-viewer-head">
             <div>
               <span class="files3d-kicker"><i></i> VISUALIZADOR 3D</span>
-              <h2 id="viewerTitle">Prótese de mão — demonstração</h2>
+              <h2 id="viewerTitle">Prótese de mão personalizada</h2>
             </div>
             <div class="files3d-viewer-actions" aria-label="Ferramentas do visualizador">
               <button class="viewer-tool" id="fitBtn" title="Centralizar modelo">◎ <span>Centralizar</span></button>
@@ -83,8 +85,8 @@
           <div class="files3d-inspector-top">
             <span class="eyebrow">Modelo selecionado</span>
             <div class="files3d-file-icon" id="selectedExt">STL</div>
-            <h2 id="selectedName">protese-mao-demo.stl</h2>
-            <p id="selectedMeta">Modelo demonstrativo • pronto para visualização</p>
+            <h2 id="selectedName">protese-mao.stl</h2>
+            <p id="selectedMeta">Modelo da biblioteca • pronto para visualização</p>
           </div>
 
           <div class="files3d-info-list">
@@ -138,7 +140,7 @@
     </div>
   </div>
 
-  <script src="js/core.js"></script>
+  <script src="js/core.js"></script><script src="js/accessibility.js"></script><script src="js/production.js"></script>
   <script type="module" src="js/files3d.js"></script>
 </body>
 </html>

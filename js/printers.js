@@ -1,25 +1,78 @@
 document.addEventListener('DOMContentLoaded',()=>{
-  if(document.body.dataset.page!=='printers')return;
-  const grid=document.getElementById('printersGrid');
-  const modal=document.getElementById('printerModal');
-  let activeId=null;
-  function render(){
-    const connected=localStorage.getItem('aacd3d_connectedPrinter');
-    grid.innerHTML=APP.getPrinters().map(p=>`<article class="printer-card card">
-      <div class="printer-top"><div><div class="icon-box">▣</div><h3>${p.name}</h3><p>${p.location}</p></div><span class="pill ${APP.statusClass(p.status)}"><span class="dot"></span>${APP.statusLabel(p.status)}</span></div>
-      <div class="printer-visual"><div class="printer-cube"></div></div><div class="printer-meta"><div class="meta-box"><span>Material</span><strong>${p.material}</strong></div><div class="meta-box"><span>Fila</span><strong>${p.queue} trabalho${p.queue===1?'':'s'}</strong></div><div class="meta-box"><span>Disponibilidade</span><strong>${p.availability}</strong></div><div class="meta-box"><span>Progresso</span><strong>${p.status==='busy'?p.progress+'%':'—'}</strong></div></div>
-      ${p.status==='busy'?`<div class="progress" style="margin-bottom:16px"><span style="--value:${p.progress}%"></span></div>`:''}
-      <div class="printer-actions">${p.status==='online'?`<button class="btn ${String(p.id)===connected?'btn-outline':'btn-primary'} btn-sm" data-connect="${p.id}">${String(p.id)===connected?'CONECTADA ✓':'CONECTAR'}</button>`:p.status==='busy'?`<button class="btn btn-outline btn-sm" data-view="${p.id}">VISUALIZAR</button>`:`<button class="btn btn-outline btn-sm" disabled>INDISPONÍVEL</button>`}</div>
-    </article>`).join('');
-    grid.querySelectorAll('[data-connect]').forEach(b=>b.addEventListener('click',()=>openModal(Number(b.dataset.connect))));
-    grid.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>openModal(Number(b.dataset.view),true)));
+  if(document.body.dataset.page!=='printers'||!APP.requireAuth())return;
+  const $=id=>document.getElementById(id),esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const grid=$('printersGrid'),error=$('printerError');
+  let selectedId=new URLSearchParams(location.search).get('impressora')||localStorage.getItem('aacd3d_connectedPrinter');
+  const pending=new Set();
+  $('openReset').addEventListener('click',()=>{$('resetError').hidden=true;$('resetDialog').showModal()});
+  $('cancelReset').addEventListener('click',()=>$('resetDialog').close());
+  $('confirmReset').addEventListener('click',async()=>{
+    const button=$('confirmReset');button.disabled=true;$('cancelReset').disabled=true;$('resetError').hidden=true;
+    try{
+      await PRODUCTION.resetPresentation();selectedId='2';localStorage.setItem('aacd3d_connectedPrinter','2');
+      history.replaceState(null,'','printers.html?impressora=2');renderCards();renderControl();$('resetDialog').close();
+      APP.toast('Operação reiniciada. Os tempos começam a contar a partir de agora.','success');
+      await PRODUCTION.tick();$('printerControl').scrollIntoView({behavior:'auto',block:'start'});
+    }catch(err){$('resetError').textContent=err.message;$('resetError').hidden=false}
+    finally{button.disabled=false;$('cancelReset').disabled=false}
+  });
+  function status(printer,active){return printer.status==='offline'?'Indisponível':!printer.connected?'Aguardando conexão':printer.paused?'Produção pausada':active?'Imprimindo':'Pronta para produzir'}
+  function renderCards(){
+    grid.innerHTML=APP.getPrinters().map(original=>{
+      const {printer:p,active,queue}=PRODUCTION.snapshot(original.id),running=p.connected&&!p.paused&&!!active;
+      const photo=Number(p.id)%2?'printer-production.jpg':'printer-precision.jpg';
+      return `<article class="card sim-printer"><div class="sim-printer-top"><div><h2>${esc(p.name)}</h2><p>${esc(p.location)}</p></div><span class="pill ${p.status==='offline'?'status-offline':running?'status-busy':'status-queue'}">${esc(status(p,active))}</span></div><span class="sim-connection ${p.connected?'connected':''}">${p.connected?'Conexão ativa':'Sem conexão'}</span><figure class="printer-photo"><img src="assets/printers/${photo}" alt="Impressora 3D produzindo peças de precisão" loading="lazy" width="1125" height="750"><figcaption class="printer-photo-caption ${running?'running':''}">${running?'Produção em andamento':active?'Trabalho aguardando retomada':'Disponível para os próximos projetos'}</figcaption></figure><strong class="sim-job-title">${esc(active?active.item||active.type:'Nenhum item em impressão')}</strong><span class="sim-job-note">${active?'#'+esc(active.id)+' · '+esc(active.quantity||1)+' unidade(s)':queue.length?queue.length+' item(ns) aguardando na fila':'Selecione uma solicitação aprovada ou um modelo da biblioteca.'}</span><div class="sim-progress-label"><span>${active?esc(active.estimate||'Em andamento'):'Pronta para receber pedidos'}</span><strong>${Number(active?.progress)||0}%</strong></div><div class="progress"><span style="--value:${Number(active?.progress)||0}%"></span></div><div class="sim-printer-meta"><span>${esc(p.material)}</span><span>${queue.length} na fila</span><span>${esc(p.temperature)}</span></div><div class="sim-printer-actions"><button class="btn ${p.connected?'btn-outline':'btn-primary'} btn-sm" data-connect="${p.id}" ${p.status==='offline'||pending.has(String(p.id))?'disabled':''}>${pending.has(String(p.id))?'Conectando...':p.status==='offline'?'Indisponível':p.connected?'Abrir painel e fila':'Conectar e abrir painel'}</button></div></article>`;
+    }).join('');
   }
-  function openModal(id,viewOnly=false){activeId=id;const p=APP.getPrinterById(id);document.getElementById('modalTitle').textContent=viewOnly?'Detalhes da impressora':'Conectar à '+p.name;document.getElementById('modalBody').innerHTML=`
-    <div class="detail-list"><div class="detail-item"><span>Status</span><strong>${APP.statusLabel(p.status)}</strong></div><div class="detail-item"><span>Material</span><strong>${p.material}</strong></div><div class="detail-item"><span>Fila</span><strong>${p.queue} trabalho${p.queue===1?'':'s'}</strong></div><div class="detail-item"><span>Disponibilidade</span><strong>${p.availability}</strong></div><div class="detail-item"><span>Temperatura</span><strong>${p.temperature}</strong></div></div>`;
-    const action=document.getElementById('modalConnect');action.style.display=viewOnly?'none':'inline-flex';modal.classList.add('open');
+  function renderControl(structural=true){
+    const {printer:p,active,queue,finished}=PRODUCTION.snapshot(selectedId);
+    $('printerControl').hidden=!p;if(!p)return;
+    const running=p.connected&&!p.paused&&!!active;
+    $('controlTitle').textContent=p.name;$('controlLocation').textContent=p.location+' · '+p.material;
+    $('controlStatus').textContent=status(p,active);$('controlStatus').className='pill '+(running?'status-busy':p.connected?'status-online':'status-queue');
+    $('controlJob').textContent=active?(active.item||active.type):'Pronta para o próximo item';
+    $('controlJobMeta').textContent=active?'#'+active.id+' · '+(active.quantity||1)+' unidade(s) · '+(active.company||'Equipe AACD'):queue.length?'Conecte a impressora e retome a produção para iniciar a fila.':'A fila desta impressora está vazia.';
+    $('controlEstimate').textContent=!p.connected?'Conecte para iniciar a produção':p.paused?'Progresso preservado durante a pausa':active?.estimate||'Aguardando pedido';
+    $('controlProgress').textContent=(active?.progress||0)+'%';$('controlProgressBar').style.setProperty('--value',(active?.progress||0)+'%');
+    $('controlTemperature').textContent=p.temperature;$('controlBed').textContent=running?'60°C':'24°C';$('controlSpeed').textContent=running?'65 mm/s':'0 mm/s';
+    $('controlConnect').hidden=p.connected;$('controlConnect').disabled=p.status==='offline';
+    $('controlPause').disabled=!p.connected||(!active&&!queue.length);$('controlPause').textContent=p.paused?'Retomar produção':'Pausar impressão';
+    $('controlDisconnect').disabled=!p.connected;$('controlDemo').disabled=p.status==='offline';
+    $('controlDetail').hidden=!active;$('controlDetail').href=active?'order-details.html?pedido='+encodeURIComponent(active.id):'order-details.html';
+    $('controlQueueCount').textContent='('+queue.length+')';$('controlRequests').href='partner-review.html?impressora='+encodeURIComponent(p.id);
+    $('controlFinished').textContent=finished.length?'Últimos concluídos: '+finished.slice(0,3).map(order=>'#'+order.id).join(', '):'';
+    if(!structural)return;
+    $('controlQueue').innerHTML=queue.length?queue.map((order,index)=>`<li><span class="sim-queue-position">${index+1}</span><div><strong>${esc(order.item||order.type)}</strong><small>#${esc(order.id)} · ${esc(order.company||'Equipe AACD')} · ${esc(order.quantity||1)} unidade(s)</small></div><div class="queue-controls" aria-label="Alterar ordem do pedido ${esc(order.id)}"><button type="button" data-queue-order="${esc(order.id)}" data-queue-action="first" aria-label="Priorizar pedido ${esc(order.id)}" title="Colocar como próximo item" ${index===0?'disabled':''}>Priorizar</button><button type="button" data-queue-order="${esc(order.id)}" data-queue-action="up" aria-label="Subir pedido ${esc(order.id)} na fila" title="Subir na fila" ${index===0?'disabled':''}>↑</button><button type="button" data-queue-order="${esc(order.id)}" data-queue-action="down" aria-label="Descer pedido ${esc(order.id)} na fila" title="Descer na fila" ${index===queue.length-1?'disabled':''}>↓</button></div><a class="btn btn-outline btn-sm" href="order-details.html?pedido=${encodeURIComponent(order.id)}">Ver</a></li>`).join(''):'<li class="sim-queue-empty">A fila está livre. Aprove uma solicitação ou escolha um modelo da biblioteca para produzir.</li>';
+    const previous=$('transferOrder').value;
+    const candidates=APP.getOrders().filter(order=>order.status==='queue'&&String(order.printerId)!==String(p.id)&& (order.source!=='partner'||order.reviewedAt));
+    $('transferOrder').innerHTML=candidates.length?'<option value="">Selecione um pedido aprovado...</option>'+candidates.map(order=>`<option value="${esc(order.id)}">#${esc(order.id)} · ${esc(order.item||order.type)}</option>`).join(''):'<option value="">Nenhum pedido disponível em outra fila</option>';
+    if(candidates.some(order=>order.id===previous))$('transferOrder').value=previous;
+    $('transferOrder').disabled=!candidates.length;$('transferSubmit').disabled=!candidates.length||p.status==='offline';
   }
-  document.getElementById('modalCancel').addEventListener('click',()=>modal.classList.remove('open'));
-  document.getElementById('modalConnect').addEventListener('click',e=>{const p=APP.getPrinterById(activeId);e.currentTarget.disabled=true;e.currentTarget.textContent='Conectando...';setTimeout(()=>{localStorage.setItem('aacd3d_connectedPrinter',String(activeId));modal.classList.remove('open');e.currentTarget.disabled=false;e.currentTarget.textContent='Conectar';APP.toast('Impressora conectada com sucesso.','success');render()},800)});
-  modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open')});
-  render();
+  async function act(button,operation){
+    button.disabled=true;error.hidden=true;
+    try{await operation();renderCards();renderControl()}
+    catch(err){error.textContent=err.message;error.hidden=false}
+    finally{button.disabled=false;renderControl()}
+  }
+  grid.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-connect]');if(!button||button.disabled)return;
+    const id=button.dataset.connect;pending.add(String(id));selectedId=id;
+    await act(button,async()=>{await PRODUCTION.connect(id);localStorage.setItem('aacd3d_connectedPrinter',String(id));history.replaceState(null,'','printers.html?impressora='+encodeURIComponent(id));APP.toast('Impressora conectada. A fila será processada automaticamente.','success')});
+    pending.delete(String(id));renderCards();renderControl();$('printerControl').scrollIntoView({behavior:document.body.classList.contains('reduced-motion')?'auto':'smooth',block:'start'});
+  });
+  $('controlConnect').addEventListener('click',event=>act(event.currentTarget,()=>PRODUCTION.connect(selectedId)));
+  $('controlPause').addEventListener('click',event=>act(event.currentTarget,()=>PRODUCTION.setPaused(selectedId,!PRODUCTION.snapshot(selectedId).printer.paused)));
+  $('controlDisconnect').addEventListener('click',event=>act(event.currentTarget,()=>PRODUCTION.disconnect(selectedId)));
+  $('controlDemo').addEventListener('click',event=>act(event.currentTarget,async()=>{const order=await PRODUCTION.addDemo(selectedId);APP.toast('Item #'+order.id+' adicionado à fila.','success')}));
+  $('transferForm').addEventListener('submit',event=>{event.preventDefault();act($('transferSubmit'),()=>PRODUCTION.moveQueued($('transferOrder').value,selectedId))});
+  $('controlQueue').addEventListener('click',async event=>{
+    const button=event.target.closest('[data-queue-action]');if(!button||button.disabled)return;
+    const id=button.dataset.queueOrder,action=button.dataset.queueAction;
+    await act(button,async()=>{await PRODUCTION.reorderQueued(id,action);APP.toast('Ordem de produção atualizada.','success')});
+    const controls=[...$('controlQueue').querySelectorAll('[data-queue-order]')].filter(item=>item.dataset.queueOrder===id&&!item.disabled);
+    (controls.find(item=>item.dataset.queueAction===action)||controls[0])?.focus();
+  });
+  window.addEventListener('production:change',event=>{renderCards();renderControl(event.detail?.structural!==false)});
+  renderCards();renderControl();
 });

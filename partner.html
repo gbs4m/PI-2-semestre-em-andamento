@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minhas solicitações | Conecta Parceiros</title><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/partners.css"><link rel="stylesheet" href="css/experience.css">
+<link rel="stylesheet" href="css/accessibility.css">
+</head>
+<body class="partner-page" data-page="partner">
+  <header class="partner-header">
+    <a class="partner-brand" href="partner.html"><img src="assets/aacd-mark.jpg" alt="AACD"><span><strong>Conecta Parceiros</strong><small>Uma parceria que transforma</small></span></a>
+    <nav class="partner-nav" aria-label="Menu do parceiro"><a href="partner.html" class="active" aria-current="page">Minhas solicitações</a><a href="partner-tracking.html">Acompanhamento</a><a href="partner-request.html">Nova solicitação</a><a href="partner-files.html">Visualizador 3D</a></nav>
+    <div class="partner-account"><span data-partner-company></span><button type="button" data-partner-logout>Sair</button></div>
+  </header>
+  <main class="partner-main">
+    <section class="partner-hero"><div><span class="partner-eyebrow">Sua empresa + AACD</span><h1>Boas parcerias ganham forma.</h1><p>Envie um modelo, solicite a produção e acompanhe cada etapa. A equipe AACD cuida da análise e da organização da fila.</p></div><a class="btn btn-primary" href="partner-request.html">＋ Nova solicitação</a></section>
+    <section class="partner-stats" aria-label="Resumo das suas solicitações"><article class="partner-stat"><strong id="partnerTotal">0</strong><span>Solicitações enviadas</span></article><article class="partner-stat"><strong id="partnerPending">0</strong><span>Aguardando análise</span></article><article class="partner-stat"><strong id="partnerActive">0</strong><span>Na fila ou em produção</span></article><article class="partner-stat"><strong id="partnerDone">0</strong><span>Concluídas</span></article></section>
+    <section class="partner-section"><div class="partner-section-head"><div><h2>Minhas solicitações</h2><p>Acompanhe os pedidos enviados pela sua empresa.</p></div><input id="partnerSearch" type="search" placeholder="Pesquisar solicitação..." aria-label="Pesquisar minhas solicitações"></div><div class="table-wrap"><table><thead><tr><th>Pedido e item</th><th>Quantidade</th><th>Modelo 3D</th><th>Enviado em</th><th>Status</th></tr></thead><tbody id="partnerOrders"></tbody></table></div><div id="partnerEmpty" class="partner-empty" hidden><strong>Sua próxima ideia começa aqui.</strong><p>Você ainda não enviou nenhuma solicitação.</p><a class="btn btn-outline btn-sm" href="partner-files.html">Explorar o visualizador 3D →</a></div></section>
+    <div class="partner-note"><span>ⓘ</span><div><strong>Você solicita. A equipe organiza a produção.</strong><br>Os itens enviados passam por análise antes de entrar na fila. A seleção da impressora e a operação dos equipamentos ficam com o funcionário.</div></div>
+  </main>
+  <script src="js/core.js"></script><script src="js/accessibility.js"></script><script src="js/production.js"></script><script src="js/partner-core.js"></script><script src="js/partner-dashboard.js"></script>
+</body>
+</html>

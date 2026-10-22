@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acompanhamento | Conecta Parceiros</title><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/partners.css"><link rel="stylesheet" href="css/experience.css"><link rel="stylesheet" href="css/accessibility.css"></head>
+<body class="partner-page" data-page="partner-tracking">
+  <header class="partner-header"><a class="partner-brand" href="partner.html"><img src="assets/aacd-mark.jpg" alt="AACD"><span><strong>Conecta Parceiros</strong><small>Uma parceria que transforma</small></span></a><nav class="partner-nav" aria-label="Menu do parceiro"><a href="partner.html">Minhas solicitações</a><a href="partner-tracking.html" class="active" aria-current="page">Acompanhamento</a><a href="partner-request.html">Nova solicitação</a><a href="partner-files.html">Visualizador 3D</a></nav><div class="partner-account"><span data-partner-company></span><button type="button" data-partner-logout>Sair</button></div></header>
+  <main class="partner-main">
+    <div class="page-head"><div><span class="partner-eyebrow">Sua parceria, em movimento</span><h1>Acompanhamento</h1><p>Veja em qual etapa cada solicitação está e confira os itens finalizados.</p></div><a class="btn btn-primary" href="partner-request.html">＋ Nova solicitação</a></div>
+    <section class="tracking-summary" aria-label="Resumo das suas solicitações"><article><strong id="trackingTotal">0</strong><span>Solicitações da empresa</span></article><article><strong id="trackingPending">0</strong><span>Em análise ou na fila</span></article><article><strong id="trackingActive">0</strong><span>Em produção</span></article><article><strong id="trackingDone">0</strong><span>Concluídas</span></article></section>
+    <div class="tracking-toolbar"><div class="filters" role="group" aria-label="Filtrar minhas solicitações"><button class="filter-btn active" data-tracking-filter="all" aria-pressed="true">Todas</button><button class="filter-btn" data-tracking-filter="Aguardando análise" aria-pressed="false">Em análise</button><button class="filter-btn" data-tracking-filter="queue" aria-pressed="false">Na fila</button><button class="filter-btn" data-tracking-filter="production" aria-pressed="false">Em produção</button><button class="filter-btn" data-tracking-filter="done" aria-pressed="false">Concluídas</button></div><input type="search" id="trackingSearch" placeholder="Pesquisar minhas solicitações..." aria-label="Pesquisar minhas solicitações"></div>
+    <section class="tracking-list" id="trackingList" aria-label="Andamento das suas solicitações"></section>
+  </main>
+  <script src="js/core.js"></script><script src="js/accessibility.js"></script><script src="js/production.js"></script><script src="js/partner-core.js"></script><script src="js/tracking.js"></script>
+</body>
+</html>

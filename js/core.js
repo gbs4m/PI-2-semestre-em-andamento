@@ -1,30 +1,99 @@
 (function(){
   const STORE={
-    printers:'aacd3d_printers',orders:'aacd3d_orders',auth:'aacdLoggedIn',user:'aacdUserName',email:'aacdUserEmail',session:'aacdSession',expires:'aacdSessionExpires',access:'aacd3d_access'
+    printers:'aacd3d_printers',orders:'aacd3d_orders',auth:'aacdLoggedIn',user:'aacdUserName',email:'aacdUserEmail',session:'aacdSession',expires:'aacdSessionExpires',access:'aacd3d_access',version:'aacd3d_state_version',epoch:'aacd3d_state_epoch',filesReset:'aacd3d_files_reset'
   };
-
-  const seedPrinters=[
-    {id:1,name:'AACD 3D Printer #01',location:'Unidade Central',status:'online',material:'PLA Biomédico',queue:0,progress:0,availability:'Imediata',temperature:'24°C'},
-    {id:2,name:'AACD 3D Printer #02',location:'Laboratório de Tecnologia Assistiva',status:'busy',material:'TPU',queue:2,progress:73,availability:'Em produção',temperature:'215°C'},
-    {id:3,name:'AACD 3D Printer #03',location:'Centro de Prototipagem',status:'online',material:'PETG',queue:1,progress:0,availability:'Após 1 trabalho',temperature:'25°C'},
-    {id:4,name:'AACD 3D Printer #04',location:'Laboratório 02',status:'offline',material:'PLA',queue:0,progress:0,availability:'Indisponível',temperature:'--'}
-  ];
-  const seedOrders=[
-    {id:'AACD-001',patient:'Paciente',type:'Prótese de membro superior',printerId:2,date:'15/09/2026',status:'production',progress:68,file:'protese_braco_v2.stl',material:'TPU',estimate:'3h 20min restantes',description:'Modelo personalizado para membro superior.'},
-    {id:'AACD-002',patient:'Paciente',type:'Prótese de mão',printerId:1,date:'15/09/2026',status:'queue',progress:0,file:'protese_mao.stl',material:'PLA Biomédico',estimate:'Aguardando fila',description:'Modelo de mão protética.'},
-    {id:'AACD-003',patient:'Paciente',type:'Componente personalizado',printerId:3,date:'10/09/2026',status:'done',progress:100,file:'componente_v3.3mf',material:'PETG',estimate:'Concluído',description:'Componente ortopédico personalizado.'}
-  ];
+  const STATE_VERSION='presentation-2026-10-22-v1';
+  const selectionKeys=['aacd3d_selected_model','aacd3d_selectedOrder','aacd3d_search','aacd3d_connectedPrinter'];
+  function initialState(now=Date.now()){
+    const hour=3600000,date=new Date(now).toLocaleDateString('pt-BR'),createdAt=new Date(now).toISOString();
+    const make=(id,printerId,item,type,material,total,elapsed=0)=>({id,printerId,item,type,material,patient:'Projeto interno',source:'internal',quantity:1,date,createdAt,queuedAt:createdAt,file:'protese-mao.stl',modelId:'demo-protese-mao',description:'Produção de componentes personalizados da oficina.',status:elapsed?'production':'queue',progress:Math.floor(elapsed/total*100),simDurationMs:total,simElapsedMs:elapsed,estimate:elapsed?formatDuration(total-elapsed)+' restantes':'Aguardando produção',...(elapsed?{startedAt:new Date(now-elapsed).toISOString()}:{})});
+    const orders=[
+      make('AACD-001',2,'Prótese de mão personalizada','Prótese de mão','TPU',6*hour,6*hour-300000),
+      make('AACD-002',1,'Órtese de apoio de punho','Órtese','PLA Biomédico',7*hour,hour),
+      make('AACD-003',3,'Componente de adaptação ortopédica','Componente personalizado','PETG',7.5*hour,.5*hour),
+      {...make('AACD-004',2,'Suporte articulado personalizado','Componente personalizado','TPU',6.5*hour),queuePosition:1},
+      {...make('AACD-005',2,'Prótese de membro superior','Membro superior','TPU',7*hour),queuePosition:2}
+    ];
+    const printers=[
+      {id:1,name:'AACD 3D Printer #01',location:'Unidade Central',material:'PLA Biomédico'},
+      {id:2,name:'AACD 3D Printer #02',location:'Laboratório de Tecnologia Assistiva',material:'TPU'},
+      {id:3,name:'AACD 3D Printer #03',location:'Centro de Prototipagem',material:'PETG'},
+      {id:4,name:'AACD 3D Printer #04',location:'Laboratório 02',material:'PLA'}
+    ].map(printer=>{
+      const active=orders.find(o=>o.printerId===printer.id&&o.status==='production');
+      // No clock is persisted until the first employee tick: opening the home
+      // page before the presentation does not consume the five-minute window.
+      return {...printer,status:active?'busy':'offline',connected:!!active,paused:false,queue:orders.filter(o=>o.printerId===printer.id&&o.status==='queue').length,currentOrderId:active?.id||null,progress:active?.progress||0,availability:active?'Em produção':'Indisponível',temperature:active?(printer.material==='TPU'?'215°C':'205°C'):'--'};
+    });
+    return {printers,orders};
+  }
+  function formatDuration(milliseconds){
+    const total=Math.ceil(Math.max(0,Number(milliseconds)||0)/1000),hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),seconds=total%60;
+    return [hours?hours+' h':'',minutes?minutes+' min':'',seconds||(!hours&&!minutes)?seconds+' s':''].filter(Boolean).join(' ');
+  }
 
   function parse(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch(e){return fallback}}
   function set(key,val){localStorage.setItem(key,JSON.stringify(val))}
-  function seed(){if(!localStorage.getItem(STORE.printers))set(STORE.printers,seedPrinters);if(!localStorage.getItem(STORE.orders))set(STORE.orders,seedOrders)}
+  function clearDrafts(){
+    ['aacd3d_partner_model','aacd3d_partner_draft'].forEach(key=>sessionStorage.removeItem(key));
+    sessionStorage.setItem(STORE.epoch,localStorage.getItem(STORE.epoch)||'');
+  }
+  function resetStoredState(){
+    const data=initialState(),epoch=window.crypto?.randomUUID?.()||String(Date.now());
+    const keys=[STORE.printers,STORE.orders,STORE.version,STORE.epoch,STORE.filesReset,...selectionKeys];
+    const previous=keys.map(key=>[key,localStorage.getItem(key)]);
+    try{
+      set(STORE.printers,data.printers);set(STORE.orders,data.orders);
+      selectionKeys.forEach(key=>localStorage.removeItem(key));
+      localStorage.setItem(STORE.filesReset,epoch);
+      localStorage.setItem(STORE.version,STATE_VERSION);
+      localStorage.setItem(STORE.epoch,epoch);
+    }catch(error){previous.forEach(([key,value])=>value===null?localStorage.removeItem(key):localStorage.setItem(key,value));throw error}
+    clearDrafts();return data;
+  }
+  async function clearStoredModels(){
+    const run=async()=>{
+      const pending=localStorage.getItem(STORE.filesReset);if(!pending)return;
+      await new Promise((resolve,reject)=>{
+        const request=indexedDB.open('aacd3d_files_db',1);
+        request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('models')){const store=request.result.createObjectStore('models',{keyPath:'id'});store.createIndex('createdAt','createdAt')}};
+        request.onerror=()=>reject(request.error);
+        request.onsuccess=()=>{
+          const db=request.result;
+          try{
+            const transaction=db.transaction('models','readwrite');transaction.objectStore('models').clear();
+            transaction.oncomplete=()=>{db.close();resolve()};
+            transaction.onerror=transaction.onabort=()=>{db.close();reject(transaction.error||new Error('Não foi possível limpar a biblioteca.'))};
+          }catch(error){db.close();reject(error)}
+        };
+      });
+      if(localStorage.getItem(STORE.filesReset)===pending)localStorage.removeItem(STORE.filesReset);
+    };
+    return window.navigator?.locks?.request?window.navigator.locks.request('aacd3d-files-reset',run):run();
+  }
+  function seed(){
+    if(localStorage.getItem(STORE.version)!==STATE_VERSION||!localStorage.getItem(STORE.printers)||!localStorage.getItem(STORE.orders))resetStoredState();
+    if(sessionStorage.getItem(STORE.epoch)!==localStorage.getItem(STORE.epoch))clearDrafts();
+  }
   seed();
 
+  function presentOrder(order){
+    const result={...order};
+    if(result.company==='Empresa Parceira Demo')result.company='Conecta Saúde';
+    if(result.item==='Prótese de mão · demonstração')result.item='Prótese de mão personalizada';
+    if(result.patient==='Demonstração')result.patient='Projeto interno';
+    if(result.file==='protese-mao-demo.stl')result.file='protese-mao.stl';
+    if(result.description==='Trabalho de demonstração da fila de impressão.')result.description='Modelo cadastrado pela equipe de produção.';
+    if(result.estimate)result.estimate=result.estimate.replace(/\s*·\s*simulação/gi,'').replace('Em produção simulada','Em produção');
+    return result;
+  }
+
   const APP={
-    STORE,
-    getPrinters:()=>parse(STORE.printers,seedPrinters),
+    STORE,STATE_VERSION,initialState,formatDuration,
+    presentOrder,
+    getPrinters:()=>parse(STORE.printers,[]),
     savePrinters:(v)=>set(STORE.printers,v),
-    getOrders:()=>parse(STORE.orders,seedOrders),
+    getOrders:()=>parse(STORE.orders,[]).map(presentOrder),
     saveOrders:(v)=>set(STORE.orders,v),
     getPrinterById:(id)=>APP.getPrinters().find(p=>String(p.id)===String(id)),
     getOrderById:(id)=>APP.getOrders().find(o=>String(o.id)===String(id)),
@@ -50,12 +119,20 @@
       setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(12px)';setTimeout(()=>t.remove(),220)},duration);
     },
     statusLabel(status){return status==='online'?'ONLINE':status==='busy'?'EM PRODUÇÃO':status==='offline'?'OFFLINE':status==='production'?'Em produção':status==='queue'?'Na fila':status==='done'?'Concluído':status},
-    statusClass(status){return status==='online'||status==='done'?'status-online':status==='busy'||status==='production'?'status-busy':status==='queue'?'status-queue':'status-offline'},
+    statusClass(status){return status==='Aguardando análise'?'status-pending':status==='online'||status==='done'?'status-online':status==='busy'||status==='production'?'status-busy':status==='queue'?'status-queue':'status-offline'},
     printerName(id){const p=APP.getPrinterById(id);return p?p.name.replace('AACD 3D ',''): '—'},
     nextOrderId(){const nums=APP.getOrders().map(o=>parseInt(String(o.id).split('-')[1],10)).filter(Number.isFinite);return 'AACD-'+String((Math.max(0,...nums)+1)).padStart(3,'0')},
     formatBytes(bytes){if(!Number.isFinite(bytes))return '0 MB';const mb=bytes/1024/1024;return mb>=1?mb.toFixed(1)+' MB':(bytes/1024).toFixed(0)+' KB'}
   };
   window.APP=APP;
+  APP.ready=clearStoredModels();APP.ready.catch(()=>{});
+  APP.resetPresentationState=async()=>{
+    if(!APP.isLogged()||localStorage.getItem(STORE.email)!=='gabriel@aacd3d.com')throw new Error('Esta ação é exclusiva do funcionário.');
+    const data=resetStoredState();APP.ready=clearStoredModels();APP.ready.catch(()=>{});await APP.ready;return data;
+  };
+  window.addEventListener('storage',event=>{
+    if(event.key===STORE.epoch&&event.newValue!==sessionStorage.getItem(STORE.epoch)){clearDrafts();location.reload()}
+  });
 
   function navItem(file,label,icon,page,current){return `<a href="${file}" class="${page===current?'active':''}"><span class="side-icon">${icon}</span><span>${label}</span></a>`}
 
@@ -77,7 +154,9 @@
       </div>
       <nav class="side-nav" aria-label="Navegação principal">
         ${navItem('dashboard.html','Dashboard','⌂','dashboard',current)}
+        <a href="partner-review.html" class="partner-inbox-link ${current==='partner-review'?'active':''}"><span class="side-icon">⇥</span><span>Solicitações de parceiros</span><strong class="partner-inbox-count" id="partnerInboxCount">0</strong></a>
         ${navItem('printers.html','Impressoras 3D','▣','printers',current)}
+        ${navItem('tracking.html','Acompanhamento','◷','tracking',current)}
         ${navItem('new-request.html','Nova Prótese','＋','new-request',current)}
         ${navItem('orders.html','Meus Pedidos','☷','orders',current)}
         ${navItem('files.html','Arquivos 3D','◫','files',current)}
@@ -104,15 +183,19 @@
         <div class="profile-menu" id="profileMenu">
           <div class="profile-menu-head"><strong>${user}</strong><span>${email}</span></div>
           <button type="button" id="profileInfoBtn">👤 Meu perfil</button>
-          <button type="button" data-placeholder>⚙ Configurações</button>
+          <button type="button" id="operationSettings">⚙ Configurações da operação</button>
           <button type="button" id="profileLogout">⇥ Sair da conta</button>
         </div>
       </div>`;
 
     document.getElementById('logoutBtn')?.addEventListener('click',APP.logout);
     document.getElementById('profileLogout')?.addEventListener('click',APP.logout);
+    document.getElementById('operationSettings')?.addEventListener('click',()=>location.href='printers.html');
     document.getElementById('mobileSideToggle')?.addEventListener('click',()=>sidebar?.classList.toggle('mobile-open'));
-    document.getElementById('notifyBtn')?.addEventListener('click',()=>APP.toast('Você está em dia. Nenhuma nova notificação.','success'));
+    document.getElementById('notifyBtn')?.addEventListener('click',()=>{
+      const count=APP.getOrders().filter(o=>o.source==='partner'&&o.status==='Aguardando análise').length;
+      if(count)location.href='partner-review.html';else APP.toast('Nenhuma solicitação de parceiro aguardando análise.','success');
+    });
 
     const trigger=document.getElementById('profileTrigger');
     const menu=document.getElementById('profileMenu');
@@ -143,36 +226,20 @@
     });
   }
 
-  function initAccessibility(){
-    const saved=parse(STORE.access,{scale:1,contrast:false,reduced:false});
-    const apply=()=>{
-      document.documentElement.style.setProperty('--font-scale',saved.scale||1);
-      document.body.classList.toggle('high-contrast',!!saved.contrast);
-      document.body.classList.toggle('reduced-motion',!!saved.reduced);
-    };
-    apply();
-    const btn=document.createElement('button');
-    btn.className='accessibility-btn';btn.innerHTML='♿';btn.setAttribute('aria-label','Abrir opções de acessibilidade');
-    const panel=document.createElement('div');
-    panel.className='accessibility-panel';
-    panel.innerHTML=`<h4>Acessibilidade</h4>
-      <button data-a="plus">A+ Aumentar fonte</button><button data-a="minus">A− Diminuir fonte</button><button data-a="contrast">◐ Alto contraste</button><button data-a="motion">≋ Reduzir animações</button><button data-a="reset">↺ Restaurar padrão</button>`;
-    document.body.append(btn,panel);
-    btn.addEventListener('click',()=>panel.classList.toggle('open'));
-    panel.addEventListener('click',e=>{
-      const a=e.target.dataset.a;if(!a)return;
-      if(a==='plus')saved.scale=Math.min(1.25,(saved.scale||1)+.1);
-      if(a==='minus')saved.scale=Math.max(.9,(saved.scale||1)-.1);
-      if(a==='contrast')saved.contrast=!saved.contrast;
-      if(a==='motion')saved.reduced=!saved.reduced;
-      if(a==='reset'){saved.scale=1;saved.contrast=false;saved.reduced=false}
-      set(STORE.access,saved);apply();
-    });
-  }
+  function initAccessibility(){window.ACCESSIBILITY?.init()}
 
   document.addEventListener('DOMContentLoaded',()=>{
     renderShell();
     initAccessibility();
+    APP.ready.catch(error=>{console.error('Falha ao preparar os dados da operação.',error);APP.toast('Não foi possível preparar os dados. Recarregue a página para tentar novamente.','error',7000)});
+    const updateInbox=()=>{
+      const badge=document.getElementById('partnerInboxCount');if(!badge)return;
+      const count=APP.getOrders().filter(o=>o.source==='partner'&&o.status==='Aguardando análise').length;
+      badge.textContent=count;badge.setAttribute('aria-label',count+' solicitações aguardando análise');
+      badge.closest('a').classList.toggle('has-pending',count>0);
+    };
+    updateInbox();window.addEventListener('partner:data',updateInbox);window.addEventListener('production:change',updateInbox);
+    window.addEventListener('storage',event=>{if(event.key===STORE.orders)updateInbox()});
     document.getElementById('mobileNavToggle')?.addEventListener('click',()=>document.getElementById('navLinks')?.classList.toggle('open'));
   });
 })();

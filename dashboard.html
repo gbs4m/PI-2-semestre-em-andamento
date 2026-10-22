@@ -15,8 +15,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/production.css">
   <script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="css/experience.css">
+<link rel="stylesheet" href="css/accessibility.css">
 </head>
 <body class="app-body dashboard-v2" data-page="dashboard">
   <aside class="sidebar" id="sidebar"></aside>
@@ -26,7 +28,7 @@
     <div class="dash-v2-wrap">
       <section class="dash-v2-welcome">
         <div class="dash-v2-welcome-copy">
-          <span class="dash-v2-overline">VISÃO GERAL · 15 SET 2026</span>
+          <span class="dash-v2-overline" id="dashboardDate">VISÃO GERAL</span>
           <h1>Bom dia, <em>Gabriel.</em></h1>
           <p>Seu ambiente 3D está ativo. Acompanhe pedidos, impressoras e etapas da produção em uma única visão.</p>
           <div class="dash-v2-welcome-actions">
@@ -41,15 +43,16 @@
         </div>
       </section>
 
+      <section class="production-inbox-banner" aria-label="Solicitações de parceiros"><div><small>CONECTA PARCEIROS · CAIXA DE ENTRADA</small><h2><span id="dashboardPartnerCount">0</span> solicitação(ões) aguardando aprovação</h2><p>Analise os itens das empresas parceiras e envie os aprovados diretamente para a fila de uma impressora.</p></div><a class="btn btn-primary" href="partner-review.html">Analisar solicitações →</a></section>
       <section class="dash-v2-metrics" aria-label="Indicadores do painel">
-        <article><div class="dash-v2-metric-icon red"><i data-lucide="printer-check"></i></div><div><span>Impressoras online</span><strong id="countOnline">2</strong><small><b>+1</b> desde ontem</small></div></article>
+        <article><div class="dash-v2-metric-icon red"><i data-lucide="printer-check"></i></div><div><span>Impressoras online</span><strong id="countOnline">2</strong><small>disponíveis na rede</small></div></article>
         <article><div class="dash-v2-metric-icon orange"><i data-lucide="activity"></i></div><div><span>Em produção</span><strong id="countProduction">1</strong><small>fluxo em andamento</small></div></article>
         <article><div class="dash-v2-metric-icon green"><i data-lucide="circle-check-big"></i></div><div><span>Concluídos</span><strong id="countDone">1</strong><small>pedidos finalizados</small></div></article>
         <article><div class="dash-v2-metric-icon blue"><i data-lucide="box"></i></div><div><span>Modelos 3D</span><strong id="countModels">1+</strong><small>biblioteca 3D disponível</small></div></article>
       </section>
 
       <section class="dash-v2-main-grid">
-        <article class="dash-v2-panel dash-v2-production">
+        <article class="dash-v2-panel dash-v2-production" id="dashboardProduction">
           <div class="dash-v2-panel-head">
             <div><span class="dash-v2-label">PRODUÇÃO ATUAL</span><h2>Pedido #AACD-001</h2></div>
             <span class="dash-v2-status busy"><i></i> Em produção</span>
@@ -87,7 +90,7 @@
             <p>Operador 3D · AACD 3D Connect</p>
             <div class="dash-v2-profile-data">
               <div><span>E-mail</span><strong>gabriel@aacd3d.com</strong></div>
-              <div><span>Último acesso</span><strong>Hoje, 14:58</strong></div>
+              <div><span>Acesso</span><strong>Sessão ativa</strong></div>
               <div><span>Nível</span><strong>Operador</strong></div>
             </div>
             <button id="profileQuick" class="dash-v2-profile-button"><i data-lucide="user-round"></i> Ver perfil</button>
@@ -130,7 +133,7 @@
     </div>
   </main>
 
-  <script src="js/core.js"></script>
+  <script src="js/core.js"></script><script src="js/accessibility.js"></script><script src="js/production.js"></script>
   <script src="js/dashboard.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded',()=>{

@@ -10,6 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="css/experience.css">
+<link rel="stylesheet" href="css/accessibility.css">
 </head>
 <body class="landing-v2">
   <header class="v2-header" id="topo">
@@ -25,7 +27,7 @@
         <a href="#fluxo">Como funciona</a>
       </nav>
       <div class="v2-nav-actions">
-        <a class="v2-ghost" href="login.html">Área restrita</a>
+        <a class="v2-ghost" href="login.html?perfil=parceiro">Sou parceiro</a>
         <a class="v2-solid" href="login.html">Entrar <i data-lucide="arrow-up-right"></i></a>
         <button class="v2-menu" id="v2Menu" aria-label="Abrir menu"><i data-lucide="menu"></i></button>
       </div>
@@ -42,7 +44,7 @@
           <p>Uma experiência digital para conectar solicitações, modelos 3D, equipamentos e acompanhamento de produção ortopédica em um só lugar.</p>
           <div class="v2-hero-actions">
             <a class="v2-btn-light" href="login.html">Acessar o painel <i data-lucide="arrow-right"></i></a>
-            <a class="v2-btn-glass" href="#aacd"><i data-lucide="play"></i> Conhecer a AACD</a>
+            <a class="v2-btn-glass" href="login.html?perfil=parceiro"><i data-lucide="handshake"></i> Sou empresa parceira</a>
           </div>
           <div class="v2-proof">
             <div class="v2-proof-avatars">
@@ -59,7 +61,7 @@
           <div class="v2-orbit v2-orbit-b"></div>
           <figure class="v2-main-photo">
             <img src="https://aacd.org.br/wp-content/uploads/2026/05/Banco-de-Imagens-AACD-2026_FT-Beto-Assem-149.jpg" alt="Profissional operando impressora 3D na AACD">
-            <figcaption><span>FOTO REAL AACD</span><strong>Oficina Ortopédica + impressão 3D</strong></figcaption>
+            <figcaption><span>OFICINA ORTOPÉDICA</span><strong>Oficina Ortopédica + impressão 3D</strong></figcaption>
           </figure>
           <div class="v2-floating v2-float-one">
             <div class="v2-float-icon"><i data-lucide="scan-line"></i></div>
@@ -134,7 +136,7 @@
         </div>
         <div class="v2-tech-grid">
           <article class="v2-tech-feature v2-tech-feature-large">
-            <img src="https://aacd.org.br/wp-content/uploads/2026/05/Banco-de-Imagens-AACD-2026_FT-Beto-Assem-149.jpg" alt="Impressão 3D na AACD">
+            <img src="assets/printers/printer-production.jpg" alt="Impressora 3D produzindo uma peça camada por camada" loading="lazy">
             <div class="v2-tech-overlay">
               <span>01 · MANUFATURA DIGITAL</span>
               <h3>Do escaneamento ao produto final.</h3>
@@ -200,13 +202,13 @@
     <div class="v2-container v2-footer-grid">
       <div class="v2-footer-brand"><img src="assets/aacd-mark.jpg" alt="AACD"><div><strong>AACD 3D Connect</strong><span>tecnologia em movimento</span></div></div>
       <div><span class="v2-footer-label">Navegação</span><a href="#aacd">A AACD</a><a href="#tecnologia">Tecnologia 3D</a><a href="#fluxo">Como funciona</a></div>
-      <div><span class="v2-footer-label">Acesso</span><a href="login.html">Entrar no painel</a><a href="https://aacd.org.br" target="_blank" rel="noopener">Site da AACD ↗</a></div>
+      <div><span class="v2-footer-label">Acesso</span><a href="login.html?perfil=funcionario">Acesso do funcionário</a><a href="login.html?perfil=parceiro">Conecta Parceiros</a><a href="https://aacd.org.br" target="_blank" rel="noopener">Site da AACD ↗</a></div>
       <div><span class="v2-footer-label">Conteúdo</span><p>Informações e fotografias institucionais consultadas nas páginas públicas da AACD. Fotos: AACD / Beto Assem quando indicado.</p></div>
     </div>
     <div class="v2-container v2-footer-bottom"><span>Vida é movimento.</span><span>AACD 3D Connect</span></div>
   </footer>
 
-  <script src="js/core.js"></script>
+  <script src="js/core.js"></script><script src="js/accessibility.js"></script><script src="js/production.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded',()=>{
       window.lucide?.createIcons();

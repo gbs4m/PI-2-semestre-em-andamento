@@ -1,10 +1,32 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>
-(function(){
-  const ok=localStorage.getItem('aacdLoggedIn')==='true';
-  const session=localStorage.getItem('aacdSession');
-  const expires=Number(localStorage.getItem('aacdSessionExpires')||0);
-  if(!ok||!session||Date.now()>expires) location.replace('login.html');
-})();
-</script><title>Impressoras 3D | AACD 3D Connect</title><link rel="stylesheet" href="css/style.css"></head><body class="app-body" data-page="printers"><aside class="sidebar" id="sidebar"></aside><header class="topbar" id="topbar"></header><main class="app-main"><div class="page-wrap"><div class="page-head"><div><span class="eyebrow">Rede 3D</span><h1>Impressoras 3D</h1><p>Gerencie equipamentos disponíveis para fabricação.</p></div><span class="pill status-queue">Equipamentos simulados</span></div><div class="grid grid-2" id="printersGrid"></div></div></main>
-<div class="modal-backdrop" id="printerModal" role="dialog" aria-modal="true"><div class="modal"><h3 id="modalTitle">Conectar impressora</h3><p>Confira os dados do equipamento antes de continuar.</p><div id="modalBody"></div><div class="modal-actions"><button class="btn btn-outline" id="modalCancel">Cancelar</button><button class="btn btn-primary" id="modalConnect">Conectar</button></div></div></div>
-<script src="js/core.js"></script><script src="js/printers.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Impressoras e filas | AACD 3D Connect</title><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/production.css"><link rel="stylesheet" href="css/experience.css">
+<link rel="stylesheet" href="css/accessibility.css">
+</head>
+<body class="app-body" data-page="printers">
+  <aside class="sidebar" id="sidebar"></aside><header class="topbar" id="topbar"></header>
+  <main class="app-main"><div class="page-wrap">
+    <div class="page-head"><div><span class="eyebrow">Central de produção</span><h1>Impressoras e filas</h1><p>Conecte uma impressora, acompanhe o trabalho e organize os próximos itens.</p></div><div class="sim-control-actions"><button type="button" class="btn btn-outline" id="openReset">Reiniciar operação</button><a class="btn btn-primary" href="partner-review.html">Solicitações de parceiros →</a></div></div>
+    <nav class="production-tabs" aria-label="Etapas da produção"><a href="partner-review.html">Solicitações de parceiros</a><a class="active" aria-current="page" href="printers.html">Impressoras e filas</a><a href="tracking.html">Acompanhamento</a><a href="orders.html">Pedidos de produção</a></nav>
+    <p class="production-mode">Gerencie a capacidade da oficina, acompanhe as impressões e ajuste a prioridade dos próximos itens.</p>
+    <p id="printerError" class="status-pending" role="alert" style="padding:15px;border-radius:12px" hidden></p>
+    <section class="grid grid-2" id="printersGrid" aria-label="Impressoras disponíveis"></section>
+    <section class="card sim-control" id="printerControl" aria-labelledby="controlTitle" hidden>
+      <div class="sim-control-head"><div><span class="eyebrow">Painel da impressora</span><h2 id="controlTitle"></h2><p id="controlLocation"></p></div><div class="sim-control-actions"><button type="button" class="btn btn-primary btn-sm" id="controlConnect">Conectar</button><button type="button" class="btn btn-outline btn-sm" id="controlPause">Pausar impressão</button><button type="button" class="btn btn-outline btn-sm" id="controlDisconnect">Desconectar</button></div></div>
+      <div class="sim-control-grid">
+        <article class="sim-active-job"><span class="pill" id="controlStatus"></span><h3 id="controlJob"></h3><p id="controlJobMeta"></p><div class="sim-progress-label"><span id="controlEstimate"></span><strong id="controlProgress">0%</strong></div><div class="progress"><span id="controlProgressBar" style="--value:0%"></span></div><div class="sim-telemetry"><div><span>Bico</span><strong id="controlTemperature">24°C</strong></div><div><span>Mesa</span><strong id="controlBed">24°C</strong></div><div><span>Velocidade</span><strong id="controlSpeed">0 mm/s</strong></div></div><a class="btn btn-outline btn-sm" id="controlDetail" href="order-details.html" hidden>Detalhes do pedido →</a><p class="sim-finished" id="controlFinished"></p></article>
+        <div><div class="sim-queue-heading"><h3>Próximos na fila <span id="controlQueueCount">0</span></h3><button type="button" class="btn btn-outline btn-sm" id="controlDemo">＋ Produzir modelo da biblioteca</button></div><p class="sim-queue-help">Defina a prioridade dos próximos itens com os controles da fila. A peça em produção mantém o progresso atual.</p><ol class="sim-queue-list" id="controlQueue"></ol><a class="btn btn-primary btn-sm" id="controlRequests" href="partner-review.html">Aprovar solicitação para esta impressora →</a><form class="sim-transfer" id="transferForm"><label for="transferOrder">Trazer um pedido de outra fila</label><select id="transferOrder" required></select><button type="submit" class="btn btn-outline btn-sm" id="transferSubmit">Adicionar à fila desta impressora</button></form></div>
+      </div>
+    </section>
+  </div></main>
+  <dialog class="operation-dialog" id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetDescription">
+    <h2 id="resetTitle">Reiniciar operação</h2>
+    <p id="resetDescription">As solicitações, o histórico e os arquivos enviados serão apagados deste navegador. A biblioteca original será mantida e as impressoras voltarão ao cenário inicial:</p>
+    <ul><li>Impressora #01: 6 horas restantes.</li><li>Impressora #02: 5 minutos restantes, com dois trabalhos longos na fila.</li><li>Impressora #03: 7 horas restantes.</li></ul>
+    <p>Os acessos e as preferências de acessibilidade serão mantidos. As outras abas deste site serão recarregadas.</p>
+    <p id="resetError" role="alert" hidden></p>
+    <div class="sim-control-actions"><button type="button" class="btn btn-outline" id="cancelReset">Manter operação</button><button type="button" class="btn btn-primary" id="confirmReset">Apagar dados e reiniciar</button></div>
+  </dialog>
+  <script src="js/core.js"></script><script src="js/accessibility.js"></script><script src="js/production.js"></script><script src="js/printers.js"></script>
+</body>
+</html>
