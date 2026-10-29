@@ -9,9 +9,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('countDone').textContent=orders.filter(o=>o.status==='done').length;
     $('countModels').textContent=new Set(orders.map(o=>o.modelId||o.file).filter(Boolean)).size;
     $('dashboardPartnerCount').textContent=orders.filter(o=>o.source==='partner'&&o.status==='Aguardando análise').length;
-    $('printerPreview').innerHTML=printers.slice(0,3).map(p=>{
+    $('printerPreview').innerHTML=printers.map(p=>{
       const cls=p.status==='offline'?'offline':p.status==='busy'?'busy':'online';
-      return `<a class="dash-v2-printer-row" href="printers.html?impressora=${p.id}"><div class="dash-v2-printer-icon ${cls}"><i data-lucide="${p.connected?'activity':'printer'}"></i></div><div class="dash-v2-printer-info"><strong>${esc(p.name)}</strong><span>${esc(p.location)} · ${esc(p.material)}</span></div><div class="dash-v2-printer-state ${cls}"><i></i>${p.connected?(p.paused?'Pausada':APP.statusLabel(p.status)):'Conectar'}</div><div class="dash-v2-printer-queue"><span>Fila</span><strong>${p.queue}</strong></div><i class="dash-v2-printer-arrow" data-lucide="chevron-right"></i></a>`;
+      return `<a class="dash-v2-printer-row" href="printers.html?impressora=${p.id}"><div class="dash-v2-printer-icon ${cls}"><i data-lucide="${p.connected?'activity':'printer'}"></i></div><div class="dash-v2-printer-info"><strong>${esc(p.name)}</strong><span>${esc(p.location)} · ${esc(p.material)}</span></div><div class="dash-v2-printer-state ${cls}"><i></i>${p.broken?'Quebrada':p.connected?(p.paused?'Pausada':APP.statusLabel(p.status)):'Conectar'}</div><div class="dash-v2-printer-queue"><span>Fila</span><strong>${p.queue}</strong></div><i class="dash-v2-printer-arrow" data-lucide="chevron-right"></i></a>`;
     }).join('');
     const active=orders.find(o=>o.status==='production'&&printers.find(p=>p.id===o.printerId)?.connected)||orders.find(o=>o.status==='production')||orders.find(o=>o.status==='queue');
     const printer=printers.find(p=>p.id===active?.printerId),running=active?.status==='production'&&printer?.connected&&!printer.paused;

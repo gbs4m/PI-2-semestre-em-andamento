@@ -68,7 +68,20 @@
           <button class="login-v2-submit" id="loginSubmit" type="submit">Entrar como funcionário <i data-lucide="arrow-right"></i></button>
         </form>
 
-        <div class="login-v2-demo">
+        <button type="button" class="login-signup-callout" id="partnerRegisterLink" hidden><span class="login-signup-icon" aria-hidden="true"><i data-lucide="building-2"></i></span><span class="login-signup-copy"><small>AINDA NÃO TEM CONTA?</small><strong>Cadastrar minha parceria</strong></span><span class="login-signup-arrow" aria-hidden="true">↗</span></button>
+        <form id="partnerRegisterForm" hidden>
+          <label class="login-v2-field" for="registerName"><span>Seu nome completo</span><div><input id="registerName" name="name" autocomplete="name" maxlength="100" required></div></label>
+          <label class="login-v2-field" for="registerCompany"><span>Empresa parceira</span><div><input id="registerCompany" name="company" autocomplete="organization" maxlength="100" required></div></label>
+          <label class="login-v2-field" for="registerEmail"><span>E-mail</span><div><input id="registerEmail" name="email" type="email" autocomplete="email" maxlength="160" required></div></label>
+          <label class="login-v2-field" for="registerPassword"><span>Senha</span><div><input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Pelo menos 6 caracteres" required></div></label>
+          <label class="login-v2-field" for="registerLogo"><span>Logo da empresa (PNG, JPEG ou WebP, até 1 MB)</span><div><input id="registerLogo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" required></div></label>
+          <img id="registerLogoPreview" alt="Prévia da logo" style="width:96px;height:96px;object-fit:contain;margin-bottom:16px" hidden>
+          <p id="registerError" class="login-access-error" role="alert" hidden></p>
+          <button id="registerSubmit" type="submit" class="login-v2-submit">Cadastrar e entrar</button>
+          <button id="backToPartnerLogin" type="button" class="login-back-to-signin">Já tenho cadastro · Entrar</button>
+        </form>
+
+        <div class="login-v2-demo" id="loginDemoBox">
           <div class="login-v2-demo-icon"><i data-lucide="key-round"></i></div>
           <div><span id="loginDemoLabel">Acesso do funcionário</span><strong id="loginDemoEmail">gabriel@aacd3d.com</strong><small>Senha: <b id="loginDemoPassword">AACD@2026</b></small></div>
           <button class="login-demo-fill" type="button" id="fillDemo" title="Preencher dados de acesso"><i data-lucide="copy"></i> Preencher acesso</button>

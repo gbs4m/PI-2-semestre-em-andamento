@@ -1,14 +1,15 @@
 (function(){
   const STORE={
-    printers:'aacd3d_printers',orders:'aacd3d_orders',auth:'aacdLoggedIn',user:'aacdUserName',email:'aacdUserEmail',session:'aacdSession',expires:'aacdSessionExpires',access:'aacd3d_access',version:'aacd3d_state_version',epoch:'aacd3d_state_epoch',filesReset:'aacd3d_files_reset'
+    printers:'aacd3d_printers',orders:'aacd3d_orders',auth:'aacdLoggedIn',user:'aacdUserName',email:'aacdUserEmail',session:'aacdSession',expires:'aacdSessionExpires',access:'aacd3d_access',version:'aacd3d_state_version',epoch:'aacd3d_state_epoch',filesReset:'aacd3d_files_reset',partnerPrinters:'aacd3d_partner_printers'
   };
   const STATE_VERSION='presentation-2026-10-22-v1';
+  const LIBRARY=[{"id": "demo-protese-mao", "name": "protese-mao.stl", "ext": "stl", "size": 141484, "origin": "demo", "path": "assets/models/protese-mao-demo.stl", "label": "Prótese de mão personalizada"}, {"id": "handi-palma-direita", "name": "handi-palma-direita.stl", "ext": "stl", "size": 2335484, "origin": "demo", "path": "assets/models/handi-palma-direita.stl", "label": "Palma dorsal direita HANDi", "source": "https://github.com/BLINCdev/HANDi-Hand", "license": "CC BY-SA 4.0"}, {"id": "handi-palma-esquerda", "name": "handi-palma-esquerda.stl", "ext": "stl", "size": 2338484, "origin": "demo", "path": "assets/models/handi-palma-esquerda.stl", "label": "Palma dorsal esquerda HANDi", "source": "https://github.com/BLINCdev/HANDi-Hand", "license": "CC BY-SA 4.0"}, {"id": "handi-palma-ventral", "name": "handi-palma-ventral.stl", "ext": "stl", "size": 1259684, "origin": "demo", "path": "assets/models/handi-palma-ventral.stl", "label": "Palma ventral direita HANDi", "source": "https://github.com/BLINCdev/HANDi-Hand", "license": "CC BY-SA 4.0"}, {"id": "handi-falange-proximal", "name": "handi-falange-proximal.stl", "ext": "stl", "size": 149984, "origin": "demo", "path": "assets/models/handi-falange-proximal.stl", "label": "Falange proximal do indicador HANDi", "source": "https://github.com/BLINCdev/HANDi-Hand", "license": "CC BY-SA 4.0"}, {"id": "handi-falange-distal", "name": "handi-falange-distal.stl", "ext": "stl", "size": 176384, "origin": "demo", "path": "assets/models/handi-falange-distal.stl", "label": "Falange distal HANDi", "source": "https://github.com/BLINCdev/HANDi-Hand", "license": "CC BY-SA 4.0"}, {"id": "handi-conector-punho", "name": "handi-conector-punho.stl", "ext": "stl", "size": 330184, "origin": "demo", "path": "assets/models/handi-conector-punho.stl", "label": "Conector de punho HANDi", "source": "https://github.com/BLINCdev/HANDi-Hand", "license": "CC BY-SA 4.0"}];
   const selectionKeys=['aacd3d_selected_model','aacd3d_selectedOrder','aacd3d_search','aacd3d_connectedPrinter'];
   function initialState(now=Date.now()){
     const hour=3600000,date=new Date(now).toLocaleDateString('pt-BR'),createdAt=new Date(now).toISOString();
     const make=(id,printerId,item,type,material,total,elapsed=0)=>({id,printerId,item,type,material,patient:'Projeto interno',source:'internal',quantity:1,date,createdAt,queuedAt:createdAt,file:'protese-mao.stl',modelId:'demo-protese-mao',description:'Produção de componentes personalizados da oficina.',status:elapsed?'production':'queue',progress:Math.floor(elapsed/total*100),simDurationMs:total,simElapsedMs:elapsed,estimate:elapsed?formatDuration(total-elapsed)+' restantes':'Aguardando produção',...(elapsed?{startedAt:new Date(now-elapsed).toISOString()}:{})});
     const orders=[
-      make('AACD-001',2,'Prótese de mão personalizada','Prótese de mão','TPU',6*hour,6*hour-300000),
+      {...make('AACD-001',2,'Prótese de mão personalizada','Prótese de mão','TPU',240000),status:'production',startedAt:createdAt},
       make('AACD-002',1,'Órtese de apoio de punho','Órtese','PLA Biomédico',7*hour,hour),
       make('AACD-003',3,'Componente de adaptação ortopédica','Componente personalizado','PETG',7.5*hour,.5*hour),
       {...make('AACD-004',2,'Suporte articulado personalizado','Componente personalizado','TPU',6.5*hour),queuePosition:1},
@@ -22,8 +23,8 @@
     ].map(printer=>{
       const active=orders.find(o=>o.printerId===printer.id&&o.status==='production');
       // No clock is persisted until the first employee tick: opening the home
-      // page before the presentation does not consume the five-minute window.
-      return {...printer,status:active?'busy':'offline',connected:!!active,paused:false,queue:orders.filter(o=>o.printerId===printer.id&&o.status==='queue').length,currentOrderId:active?.id||null,progress:active?.progress||0,availability:active?'Em produção':'Indisponível',temperature:active?(printer.material==='TPU'?'215°C':'205°C'):'--'};
+      // page before the presentation does not consume the four-minute window.
+      return {...printer,broken:printer.id===4,status:active?'busy':'offline',connected:!!active,paused:false,queue:orders.filter(o=>o.printerId===printer.id&&o.status==='queue').length,currentOrderId:active?.id||null,progress:active?.progress||0,availability:active?'Em produção':'Indisponível',temperature:active?(printer.material==='TPU'?'215°C':'205°C'):'--'};
     });
     return {printers,orders};
   }
@@ -76,6 +77,21 @@
     if(sessionStorage.getItem(STORE.epoch)!==localStorage.getItem(STORE.epoch))clearDrafts();
   }
   seed();
+  // Upgrade without deleting requests or uploaded models.
+  if(localStorage.getItem('aacd3d_operation_update')!=='2026-10-29'){
+    const printers=parse(STORE.printers,[]),orders=parse(STORE.orders,[]);
+    const broken=printers.find(p=>p.id===4);
+    if(broken)Object.assign(broken,{broken:true,status:'offline',connected:false,availability:'Quebrada — aguardando manutenção'});
+    orders.forEach(order=>{
+      if(order.id==='AACD-001'&&order.item==='Prótese de mão personalizada'&&order.status!=='done'){
+        order.simDurationMs=240000;order.simElapsedMs=0;order.progress=0;
+        order.estimate=order.status==='production'?'4 min restantes':'Aguardando produção';
+        const printer=printers.find(p=>p.id===order.printerId);if(printer)delete printer.simUpdatedAt;
+      }
+    });
+    set(STORE.printers,printers);set(STORE.orders,orders);
+    localStorage.setItem('aacd3d_operation_update','2026-10-29');
+  }
 
   function presentOrder(order){
     const result={...order};
@@ -84,14 +100,40 @@
     if(result.patient==='Demonstração')result.patient='Projeto interno';
     if(result.file==='protese-mao-demo.stl')result.file='protese-mao.stl';
     if(result.description==='Trabalho de demonstração da fila de impressão.')result.description='Modelo cadastrado pela equipe de produção.';
+    if(result.source==='partner'&&!result.requestedName){
+      const account=parse('aacd3d_partner_accounts',[]).find(a=>a.partnerId===result.partnerId);
+      result.requestedName=account?.name||result.requestedBy||'Responsável pela solicitação';
+    }
     if(result.estimate)result.estimate=result.estimate.replace(/\s*·\s*simulação/gi,'').replace('Em produção simulada','Em produção');
     return result;
   }
 
+  {
+    const orders=parse(STORE.orders,[]);let changed=false;
+    orders.forEach(order=>{
+      if(String(order.modelId||'').startsWith('handi-')&&order.status!=='done'&&order.shortDurationVersion!==1){
+        const fraction=Number(order.simDurationMs)>0?(Number(order.simElapsedMs)||0)/Number(order.simDurationMs):(Number(order.progress)||0)/100;
+        order.simDurationMs=(60+Math.floor(Math.random()*121))*1000*Math.max(1,Number(order.quantity)||1);
+        order.simElapsedMs=Math.floor(Math.min(1,Math.max(0,fraction))*order.simDurationMs);
+        order.shortDurationVersion=1;changed=true;
+      }
+    });
+    if(changed)set(STORE.orders,orders);
+  }
+  function operationalPrinters(){
+    const printers=parse(STORE.printers,[]);
+    parse(STORE.partnerPrinters,[]).forEach(record=>{
+      const existing=printers.find(p=>String(p.id)===String(record.id));
+      const identity={id:record.id,name:record.name,model:record.model,material:record.material,partnerId:record.partnerId,company:record.company,location:record.company+' · '+record.model};
+      if(existing)Object.assign(existing,identity);
+      else printers.push({...identity,status:'online',connected:false,paused:false,broken:false,queue:0,progress:0,currentOrderId:null,availability:'Imediata',temperature:'24°C'});
+    });
+    return printers;
+  }
   const APP={
-    STORE,STATE_VERSION,initialState,formatDuration,
+    STORE,STATE_VERSION,initialState,formatDuration,library:LIBRARY,
     presentOrder,
-    getPrinters:()=>parse(STORE.printers,[]),
+    getPrinters:operationalPrinters,
     savePrinters:(v)=>set(STORE.printers,v),
     getOrders:()=>parse(STORE.orders,[]).map(presentOrder),
     saveOrders:(v)=>set(STORE.orders,v),
@@ -155,6 +197,7 @@
       <nav class="side-nav" aria-label="Navegação principal">
         ${navItem('dashboard.html','Dashboard','⌂','dashboard',current)}
         <a href="partner-review.html" class="partner-inbox-link ${current==='partner-review'?'active':''}"><span class="side-icon">⇥</span><span>Solicitações de parceiros</span><strong class="partner-inbox-count" id="partnerInboxCount">0</strong></a>
+        ${navItem('partner-network.html','Pessoas online','◉','partner-network',current)}
         ${navItem('printers.html','Impressoras 3D','▣','printers',current)}
         ${navItem('tracking.html','Acompanhamento','◷','tracking',current)}
         ${navItem('new-request.html','Nova Prótese','＋','new-request',current)}

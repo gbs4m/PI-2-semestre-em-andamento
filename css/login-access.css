@@ -19,3 +19,16 @@
 .login-access.is-partner .login-v2-icon{background:#f6e8dc;color:#a35a2f}
 .login-access.is-partner .login-v2-panel{background:radial-gradient(circle at 100% 0,#f3e2d7,transparent 50%),#f4efea}
 @media(max-width:520px){.login-access .login-v2-card{padding:25px 20px}.login-access .login-v2-card-head h2{font-size:1.5rem}.login-access-switch{margin-bottom:23px}.login-access-switch button{font-size:.78rem}.login-access .login-v2-demo{padding:12px}}
+
+.login-access [hidden]{display:none!important}
+
+.login-access .login-signup-callout{display:flex;align-items:center;gap:14px;width:100%;margin:18px 0 0;padding:17px 18px;border:1px solid #e6d6d1;border-radius:14px;background:linear-gradient(125deg,#fffaf6,#f9f0eb);color:#612535;text-align:left;font:inherit;cursor:pointer;transition:border-color .18s,background .18s,box-shadow .18s}
+.login-access .login-signup-callout:hover{border-color:#bd7183;box-shadow:0 4px 16px #78314512;background:#fff5f0}
+.login-access .login-signup-icon{display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;border:1px solid #ead5ce;border-radius:12px;background:#fff;color:#a41234}
+.login-access .login-signup-icon svg{width:20px;height:20px}
+.login-access .login-signup-copy{display:grid;gap:5px;flex:1}
+.login-access .login-signup-copy small{font-size:.59rem;font-weight:800;letter-spacing:.1em;color:#967368}
+.login-access .login-signup-copy strong{font-size:.87rem;font-weight:800}
+.login-access .login-signup-arrow{font-size:1.35rem;color:#a41234}
+.login-access .login-back-to-signin{display:block;margin:18px auto 0;padding:8px;border:0;background:none;color:#8c3346;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+.login-access .login-signup-callout:focus-visible,.login-access .login-back-to-signin:focus-visible{outline:3px solid #a41234;outline-offset:4px}

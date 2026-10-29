@@ -173,7 +173,7 @@ function updateInspector(record){
 
 async function renderLibrary(filter=''){
   const uploads=await dbAll();
-  const records=[DEMO,...uploads.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt))];
+  const records=[...PARTNER.models.library,...uploads.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt))];
   const q=filter.trim().toLowerCase();
   const shown=records.filter(r=>r.name.toLowerCase().includes(q));
   $('statModels').textContent=records.length;
@@ -182,12 +182,12 @@ async function renderLibrary(filter=''){
     const ext=(r.ext||fileExt(r.name)).toUpperCase();
     return `<button class="files3d-model-card ${r.id===selectedRecord.id?'selected':''}" data-id="${escapeHTML(r.id)}" type="button">
       <div class="files3d-model-preview"><div class="files3d-model-shape shape-${i%4}"><span></span><i></i><b></b></div><span class="files3d-ext-badge">${ext}</span></div>
-      <div class="files3d-model-copy"><strong>${escapeHTML(r.name)}</strong><span>${formatBytes(r.size||0)} • ${r.origin==='demo'?'Biblioteca AACD':formatDate(r.createdAt)}</span></div>
+      <div class="files3d-model-copy"><strong>${escapeHTML(r.label||r.name)}</strong><span>${formatBytes(r.size||0)} • ${r.origin==='demo'?'Biblioteca AACD':formatDate(r.createdAt)}</span></div>
       <span class="files3d-model-arrow">›</span>
     </button>`;
   }).join('');
   $('modelLibrary').querySelectorAll('.files3d-model-card').forEach(card=>card.addEventListener('click',async()=>{
-    const id=card.dataset.id;const record=id===DEMO.id?DEMO:await dbGet(id);if(record)loadRecord(record);
+    const id=card.dataset.id;const record=await dbGet(id);if(record)loadRecord(record);
   }));
 }
 

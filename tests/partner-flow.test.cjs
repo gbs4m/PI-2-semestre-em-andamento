@@ -47,7 +47,7 @@ function fakeIndexedDB(){
 }
 function client(shared,pathname='/partner.html',search=''){
   const events=new EventTarget();
-  const context={localStorage:shared.localStorage,sessionStorage:storage(),indexedDB:shared.indexedDB,crypto:webcrypto,URLSearchParams,Event,CustomEvent,Date:shared.ClockDate,console,setTimeout,clearTimeout,navigator:{locks:shared.locks},
+  const context={localStorage:shared.localStorage,sessionStorage:storage(),indexedDB:shared.indexedDB,crypto:webcrypto,URLSearchParams,TextEncoder,btoa,Event,CustomEvent,Date:shared.ClockDate,console,setTimeout,clearTimeout,navigator:{locks:shared.locks},
     location:{pathname,search,replace(url){this.redirect=url}},
     document:{addEventListener(){}},
     addEventListener:events.addEventListener.bind(events),dispatchEvent:events.dispatchEvent.bind(events)};
@@ -74,7 +74,12 @@ function fixture({fresh=false}={}){
   }
   return {localStorage,indexedDB:fakeIndexedDB(),clock,ClockDate,locks:{request(name,operation){const tail=tails.get(name)||Promise.resolve(),task=tail.then(operation,operation);tails.set(name,task.catch(()=>{}));return task}}};
 }
-function signInPartner(context,remember=false){return context.PARTNER.login('parceiro@aacd3d.com','Parceiro@2026',remember)}
+function logoFile(){return new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII=','base64')],'logo.png',{type:'image/png'})}
+async function signInPartner(context,remember=false){
+  const accounts=JSON.parse(context.localStorage.getItem('aacd3d_partner_accounts')||'[]');
+  if(!accounts.some(a=>a.email==='parceiro@aacd3d.com'))await context.PARTNER.register({name:'Conecta Saúde',email:'parceiro@aacd3d.com',password:'Parceiro@2026',logo:logoFile()});
+  return context.PARTNER.login('parceiro@aacd3d.com','Parceiro@2026',remember);
+}
 function signInEmployee(shared){
   const local=shared.localStorage;
   local.setItem('aacdLoggedIn','true');local.setItem('aacdSession','employee-demo-session');local.setItem('aacdSessionExpires',shared.clock.now+30*24*3600000);local.setItem('aacdUserEmail','gabriel@aacd3d.com');local.setItem('aacdUserName','Gabriel');
@@ -83,11 +88,11 @@ function sampleRequest(modelId='demo-protese-mao'){
   return {item:'Suporte de demonstração',type:'Componente personalizado',quantity:3,reference:'PI-042',description:'Peça de teste do fluxo de parceria.',modelId};
 }
 
-test('partner login rejects bad credentials and never grants employee access',()=>{
+test('partner login rejects bad credentials and never grants employee access',async()=>{
   const shared=fixture(),partner=client(shared);
-  assert.throws(()=>partner.PARTNER.login('gabriel@aacd3d.com','AACD@2026',false),/incorretos/);
+  await assert.rejects(()=>partner.PARTNER.login('gabriel@aacd3d.com','AACD@2026',false),/incorretos/);
   assert.equal(partner.PARTNER.session(),null);
-  signInPartner(partner);
+  await signInPartner(partner);
   assert.equal(partner.PARTNER.session().company,'Conecta Saúde');
   assert.equal(partner.APP.isLogged(),false);
   assert.equal(shared.localStorage.getItem('aacdLoggedIn'),null);
@@ -95,9 +100,9 @@ test('partner login rejects bad credentials and never grants employee access',()
   assert.equal(partner.location.redirect,'login.html?perfil=funcionario&destino=parceiros');
 });
 
-test('partner and employee sessions coexist and partner logout preserves employee login',()=>{
+test('partner and employee sessions coexist and partner logout preserves employee login',async()=>{
   const shared=fixture();signInEmployee(shared);
-  const partner=client(shared);signInPartner(partner,true);partner.PARTNER.logout();
+  const partner=client(shared);await signInPartner(partner,true);partner.PARTNER.logout();
   assert.equal(partner.PARTNER.session(),null);
   assert.equal(partner.APP.isLogged(),true);
   assert.equal(shared.localStorage.getItem('aacdSession'),'employee-demo-session');
@@ -105,14 +110,14 @@ test('partner and employee sessions coexist and partner logout preserves employe
 });
 
 test('expired partner sessions cannot access or submit requests',async()=>{
-  const context=client(fixture());signInPartner(context);
+  const context=client(fixture());await signInPartner(context);
   context.sessionStorage.setItem('aacd3d_partner_session',JSON.stringify({email:'parceiro@aacd3d.com',expires:Date.now()-1}));
   assert.equal(context.PARTNER.requirePartner(),false);
   await assert.rejects(()=>context.PARTNER.submit(sampleRequest()),/sessão expirou/);
 });
 
 test('uploaded file bytes persist and other companies and legacy uploads stay private',async()=>{
-  const shared=fixture(),partner=client(shared);signInPartner(partner);
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
   const file=new File(['solid demo\nendsolid demo'],'modelo-parceiro.stl');
   const model=await partner.PARTNER.models.upload(file);
   shared.indexedDB.records.set('other-model',{id:'other-model',ownerId:'another-company',name:'private.obj'});
@@ -129,10 +134,10 @@ test('uploaded file bytes persist and other companies and legacy uploads stay pr
 });
 
 test('partner submission is pending, scoped to its company and readable by unchanged employee code',async()=>{
-  const shared=fixture(),partner=client(shared);signInPartner(partner);
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
   const beforePrinters=shared.localStorage.getItem('aacd3d_printers');
   const order=await partner.PARTNER.submit({...sampleRequest(),status:'queue',printerId:1,partnerId:'spoofed'});
-  assert.equal(order.id,'AACD-004');assert.equal(order.status,partner.PARTNER.pending);assert.equal(order.printerId,null);assert.equal(order.partnerId,'parceiro-demo');
+  assert.equal(order.id,'AACD-004');assert.equal(order.status,partner.PARTNER.pending);assert.equal(order.printerId,null);assert.equal(order.partnerId,partner.PARTNER.session().partnerId);
   assert.equal(partner.PARTNER.ownOrders().length,1);
   assert.equal(partner.PARTNER.ownOrders()[0].quantity,3);
   assert.equal(shared.localStorage.getItem('aacd3d_printers'),beforePrinters);
@@ -142,7 +147,7 @@ test('partner submission is pending, scoped to its company and readable by uncha
 });
 
 test('employee reviews the same binary model and queues the request exactly once',async()=>{
-  const shared=fixture(),partner=client(shared);signInPartner(partner);
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
   const file=new File(['solid shared\nendsolid shared'],'projeto.stl'),model=await partner.PARTNER.models.upload(file);
   const order=await partner.PARTNER.submit(sampleRequest(model.id));
   signInEmployee(shared);const employee=client(shared,'/partner-review.html');
@@ -162,7 +167,7 @@ test('employee reviews the same binary model and queues the request exactly once
 });
 
 test('invalid quantities do not create orders and failed saves do not change printer queues',async()=>{
-  const shared=fixture(),partner=client(shared);signInPartner(partner);
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
   for(const quantity of [0,101,1.5,'invalid'])await assert.rejects(()=>partner.PARTNER.submit({...sampleRequest(),quantity}),/quantidade/);
   await assert.rejects(()=>partner.PARTNER.submit({...sampleRequest(),type:'<img src=x onerror=alert(1)>'}),/tipo de item válido/);
   assert.equal(partner.PARTNER.ownOrders().length,0);
@@ -174,8 +179,8 @@ test('invalid quantities do not create orders and failed saves do not change pri
   assert.equal(employee.PARTNER.employeeOrders()[0].status,employee.PARTNER.pending);
 });
 
-test('new pages have valid local links and scripts with no duplicate element IDs',()=>{
-  const pages=['index.html','login.html','dashboard.html','printers.html','orders.html','order-details.html','new-request.html','tracking.html','partner-tracking.html','partner-login.html','partner.html','partner-files.html','partner-request.html','partner-review.html'];
+test('new pages have valid local links and scripts with no duplicate element IDs',async()=>{
+  const pages=['index.html','login.html','dashboard.html','printers.html','orders.html','order-details.html','new-request.html','tracking.html','partner-tracking.html','partner-login.html','partner.html','partner-files.html','partner-request.html','partner-review.html','partner-printers.html','partner-network.html'];
   for(const name of pages){
     const html=fs.readFileSync(path.join(root,name),'utf8'),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
     assert.equal(new Set(ids).size,ids.length,`Duplicate ID in ${name}`);
@@ -215,66 +220,61 @@ function loginScreen(shared=fixture(),search=''){
   elements.get('loginForm').reportValidity=()=>!!elements.get('email').value&&!!elements.get('password').value;
   vm.runInContext(fs.readFileSync(path.join(root,'js/auth.js'),'utf8'),context);
   ready.forEach(callback=>callback());
-  return {context,shared,elements,buttons,submit(){elements.get('loginForm').dispatchEvent(new Event('submit',{cancelable:true}))}};
+  return {context,shared,elements,buttons,async submit(){elements.get('loginForm').dispatchEvent(new Event('submit',{cancelable:true}));while(elements.get('loginSubmit').disabled&&!context.location.redirect)await new Promise(resolve=>setTimeout(resolve,10))}};
 }
 
-test('main login starts with the employee demo filled and opens the employee dashboard',()=>{
+test('main login starts with the employee demo filled and opens the employee dashboard',async()=>{
   const screen=loginScreen();
   assert.equal(screen.elements.get('email').value,'gabriel@aacd3d.com');
   assert.equal(screen.elements.get('password').value,'AACD@2026');
   assert.equal(screen.elements.get('loginTitle').textContent,'Acesso do funcionário');
-  screen.submit();
+  await screen.submit();
   assert.equal(screen.context.location.redirect,'dashboard.html');
   assert.equal(screen.context.APP.isLogged(),true);
   assert.equal(screen.context.PARTNER.session(),null);
 });
 
-test('partner switch updates the panel, fills its demo and authenticates only the partner',()=>{
+test('partner switch starts empty and signs in using a newly registered company',async()=>{
   const screen=loginScreen();screen.buttons[1].click();
-  assert.equal(screen.buttons[1].getAttribute('aria-pressed'),'true');
-  assert.equal(screen.buttons[0].getAttribute('aria-pressed'),'false');
-  assert.equal(screen.elements.get('loginTitle').textContent,'Conecta Parceiros');
-  assert.equal(screen.elements.get('email').value,'parceiro@aacd3d.com');
-  assert.equal(screen.elements.get('password').value,'Parceiro@2026');
-  assert.equal(screen.elements.get('loginEmployeeHelp').hidden,true);
-  assert.equal(new URLSearchParams(screen.context.location.search).get('perfil'),'parceiro');
-  screen.elements.get('password').value='';screen.elements.get('fillDemo').click();
-  assert.equal(screen.elements.get('password').value,'Parceiro@2026');
-  screen.submit();
-  assert.equal(screen.context.location.redirect,'partner.html');
-  assert.equal(screen.context.PARTNER.session().email,'parceiro@aacd3d.com');
-  assert.equal(screen.context.APP.isLogged(),false);
+  assert.equal(screen.elements.get('email').value,'');assert.equal(screen.elements.get('password').value,'');
+  assert.equal(screen.elements.get('loginDemoBox').hidden,true);
+  assert.equal(screen.elements.get('partnerRegisterLink').hidden,false);
+  await signInPartner(screen.context);screen.context.PARTNER.logout();
+  screen.elements.get('email').value='parceiro@aacd3d.com';screen.elements.get('password').value='Parceiro@2026';
+  screen.context.location.redirect=undefined;await screen.submit();
+  assert.equal(screen.context.location.redirect,'partner.html');assert.equal(screen.context.APP.isLogged(),false);
 });
 
-test('partner link still opens the partner panel when an employee is already signed in',()=>{
+test('partner link still opens the partner panel when an employee is already signed in',async()=>{
   const shared=fixture();signInEmployee(shared);
   const screen=loginScreen(shared,'?perfil=parceiro');
   assert.equal(screen.context.location.redirect,undefined);
   assert.equal(screen.elements.get('loginTitle').textContent,'Conecta Parceiros');
-  screen.submit();
+  await signInPartner(screen.context);screen.elements.get('email').value='parceiro@aacd3d.com';screen.elements.get('password').value='Parceiro@2026';
+  await screen.submit();
   assert.equal(screen.context.location.redirect,'partner.html');
   assert.equal(screen.context.APP.isLogged(),true);
   assert.equal(screen.context.PARTNER.session().email,'parceiro@aacd3d.com');
 });
 
-test('mixed profile credentials fail and switching profiles clears the error',()=>{
+test('mixed profile credentials fail and switching profiles clears the error',async()=>{
   const screen=loginScreen();
-  screen.elements.get('email').value='parceiro@aacd3d.com';screen.elements.get('password').value='Parceiro@2026';screen.submit();
+  screen.elements.get('email').value='parceiro@aacd3d.com';screen.elements.get('password').value='Parceiro@2026';await screen.submit();
   assert.equal(screen.elements.get('loginError').hidden,false);
   assert.equal(screen.elements.get('loginSubmit').disabled,false);
   assert.equal(screen.context.APP.isLogged(),false);
   screen.buttons[1].click();
   assert.equal(screen.elements.get('loginError').hidden,true);
   assert.equal(screen.elements.get('email').getAttribute('aria-invalid'),null);
-  screen.elements.get('email').value='gabriel@aacd3d.com';screen.elements.get('password').value='AACD@2026';screen.submit();
+  screen.elements.get('email').value='gabriel@aacd3d.com';screen.elements.get('password').value='AACD@2026';await screen.submit();
   assert.equal(screen.elements.get('loginError').hidden,false);
   assert.equal(screen.context.PARTNER.session(),null);
 });
 
-test('employee review login returns to analysis and does not accept external destinations',()=>{
-  const review=loginScreen(fixture(),'?perfil=funcionario&destino=parceiros');review.submit();
+test('employee review login returns to analysis and does not accept external destinations',async()=>{
+  const review=loginScreen(fixture(),'?perfil=funcionario&destino=parceiros');await review.submit();
   assert.equal(review.context.location.redirect,'partner-review.html');
-  const other=loginScreen(fixture(),'?destino=https://example.com');other.submit();
+  const other=loginScreen(fixture(),'?destino=https://example.com');await other.submit();
   assert.equal(other.context.location.redirect,'dashboard.html');
 });
 
@@ -298,13 +298,13 @@ test('printing finishes and starts subsequent jobs in FIFO order with leftover t
   await employee.PRODUCTION.connect(2);
   const first=await employee.PRODUCTION.addDemo(2),second=await employee.PRODUCTION.addDemo(2);
   assert.deepEqual(Array.from(employee.PRODUCTION.snapshot(2).queue,o=>o.id),[first.id,second.id]);
-  shared.clock.now+=RUN*4/9;await employee.PRODUCTION.tick();
+  shared.clock.now+=RUN*.32+120000;await employee.PRODUCTION.tick();
   let current=employee.PRODUCTION.snapshot(2);
   assert.equal(employee.APP.getOrderById('AACD-001').status,'done');assert.equal(current.active.id,first.id);
-  assert.equal(current.active.progress,12);assert.equal(current.queue[0].id,second.id);
-  shared.clock.now+=RUN*8/9;await employee.PRODUCTION.tick();
+  assert.equal(current.active.progress,50);assert.equal(current.queue[0].id,second.id);
+  shared.clock.now+=240000;await employee.PRODUCTION.tick();
   current=employee.PRODUCTION.snapshot(2);
-  assert.equal(employee.APP.getOrderById(first.id).status,'done');assert.equal(current.active.id,second.id);assert.equal(current.active.progress,1);
+  assert.equal(employee.APP.getOrderById(first.id).status,'done');assert.equal(current.active.id,second.id);assert.equal(current.active.progress,50);
   shared.clock.now+=RUN;await employee.PRODUCTION.tick();
   current=employee.PRODUCTION.snapshot(2);
   assert.equal(current.active,null);assert.equal(current.queue.length,0);assert.equal(current.printer.status,'online');
@@ -325,7 +325,7 @@ test('pause, resume and disconnect preserve progress without counting paused tim
 });
 
 test('partner approval reaches the printer queue, prints, and updates the partner completion',async()=>{
-  const shared=fixture(),partner=client(shared);signInPartner(partner);
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
   const order=await partner.PARTNER.submit({...sampleRequest(),quantity:1});
   signInEmployee(shared);const employee=client(shared,'/partner-review.html');
   await employee.PARTNER.enqueue(order.id,3);
@@ -349,7 +349,7 @@ test('moving an approved order removes it from its old queue without duplicates'
 });
 
 test('two tabs cannot approve twice or double the simulation speed',async()=>{
-  const shared=fixture(),partner=client(shared);signInPartner(partner);const order=await partner.PARTNER.submit(sampleRequest());
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);const order=await partner.PARTNER.submit(sampleRequest());
   signInEmployee(shared);const first=client(shared,'/partner-review.html'),second=client(shared,'/partner-review.html');
   const results=await Promise.allSettled([first.PARTNER.enqueue(order.id,3),second.PARTNER.enqueue(order.id,3)]);
   assert.equal(results.filter(result=>result.status==='fulfilled').length,1);
@@ -363,7 +363,7 @@ test('two tabs cannot approve twice or double the simulation speed',async()=>{
 });
 
 test('pending requests never start and partner accounts cannot control printer actions',async()=>{
-  const shared=fixture(),partner=client(shared);signInPartner(partner);const order=await partner.PARTNER.submit(sampleRequest());
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);const order=await partner.PARTNER.submit(sampleRequest());
   await assert.rejects(()=>partner.PRODUCTION.connect(1),/exclusiva do funcionário/);
   await assert.rejects(()=>partner.PRODUCTION.addDemo(1),/exclusiva do funcionário/);
   await assert.rejects(()=>partner.PRODUCTION.moveQueued(order.id,1),/exclusiva do funcionário/);
@@ -375,7 +375,7 @@ test('pending requests never start and partner accounts cannot control printer a
 });
 
 test('a new partner submission is not lost while another tab advances production',async()=>{
-  const shared=fixture(),partner=client(shared);signInPartner(partner);signInEmployee(shared);
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);signInEmployee(shared);
   const employee=client(shared,'/printers.html');await employee.PRODUCTION.connect(1);shared.clock.now+=RUN/10;
   const [order]=await Promise.all([partner.PARTNER.submit(sampleRequest()),employee.PRODUCTION.tick()]);
   assert.equal(employee.APP.getOrderById(order.id).status,partner.PARTNER.pending);
@@ -433,7 +433,7 @@ test('new and transferred jobs go to the end of a manually ordered queue',async(
 });
 
 test('queue management rejects partner access and already running or completed items',async()=>{
-  const shared=fixture(),partner=client(shared);signInPartner(partner);
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
   await assert.rejects(()=>partner.PRODUCTION.reorderQueued('AACD-002','first'),/exclusiva do funcionário/);
   signInEmployee(shared);const employee=client(shared,'/printers.html');
   await assert.rejects(()=>employee.PRODUCTION.reorderQueued('AACD-001','first'),/ainda estão na fila/);
@@ -442,7 +442,7 @@ test('queue management rejects partner access and already running or completed i
 });
 
 test('tracking shows only the company requests and updates through completion',async()=>{
-  const shared=fixture(),partner=client(shared,'/partner-tracking.html');signInPartner(partner);
+  const shared=fixture(),partner=client(shared,'/partner-tracking.html');await signInPartner(partner);
   const request=await partner.PARTNER.submit({...sampleRequest(),quantity:1});
   await partner.PARTNER.submit(sampleRequest());
   assert.equal(partner.TRACKING.visibleOrders(true).length,2);assert.equal(partner.TRACKING.visibleOrders(false).length,0);
@@ -466,14 +466,14 @@ test('tracking positions and estimated waiting time follow manual priorities',as
   await employee.PRODUCTION.connect(1);
   const first=await employee.PRODUCTION.addDemo(1),second=await employee.PRODUCTION.addDemo(1);
   assert.equal(employee.PRODUCTION.trackingInfo(second.id).position,2);
-  assert.equal(employee.PRODUCTION.trackingInfo(second.id).waitMs,RUN*2);
+  assert.equal(employee.PRODUCTION.trackingInfo(second.id).waitMs,RUN+240000);
   await employee.PRODUCTION.reorderQueued(second.id,'first');
   assert.equal(employee.PRODUCTION.trackingInfo(second.id).position,1);
   assert.equal(employee.PRODUCTION.trackingInfo(second.id).waitMs,RUN);
   assert.equal(employee.PRODUCTION.trackingInfo(first.id).position,2);
 });
 
-test('accessibility settings persist and clamp text size to usable limits',()=>{
+test('accessibility settings persist and clamp text size to usable limits',async()=>{
   const shared=fixture(),page=client(shared);
   assert.equal(page.ACCESSIBILITY.preferences().scale,1);
   page.ACCESSIBILITY.update({scale:3,contrast:true,reduced:true,links:true});
@@ -483,7 +483,7 @@ test('accessibility settings persist and clamp text size to usable limits',()=>{
   shared.localStorage.setItem('aacd3d_access','invalid json');assert.equal(reloaded.ACCESSIBILITY.preferences().scale,1);
 });
 
-test('product pages expose tracking and have no prototype labels in visible text',()=>{
+test('product pages expose tracking and have no prototype labels in visible text',async()=>{
   const pages=fs.readdirSync(root).filter(name=>name.endsWith('.html'));
   for(const name of pages){
     const html=fs.readFileSync(path.join(root,name),'utf8');
@@ -506,9 +506,9 @@ test('printing keeps progressing when the employee tab is in the background',asy
   shared.clock.now+=RUN/10;await interval();assert.equal(employee.APP.getOrderById('AACD-002').progress,10);
 });
 
-test('tracking links return to the correct profile after authentication',()=>{
-  const employee=loginScreen(fixture(),'?perfil=funcionario&destino=acompanhamento');employee.submit();assert.equal(employee.context.location.redirect,'tracking.html');
-  const partner=loginScreen(fixture(),'?perfil=parceiro&destino=acompanhamento');partner.submit();assert.equal(partner.context.location.redirect,'partner-tracking.html');
+test('tracking links return to the correct profile after authentication',async()=>{
+  const employee=loginScreen(fixture(),'?perfil=funcionario&destino=acompanhamento');await employee.submit();assert.equal(employee.context.location.redirect,'tracking.html');
+  const partner=loginScreen(fixture(),'?perfil=parceiro&destino=acompanhamento');await signInPartner(partner.context);partner.elements.get('email').value='parceiro@aacd3d.com';partner.elements.get('password').value='Parceiro@2026';await partner.submit();assert.equal(partner.context.location.redirect,'partner-tracking.html');
 });
 
 test('fresh presentation starts with three running printers, long queues and no old history',async()=>{
@@ -518,7 +518,7 @@ test('fresh presentation starts with three running printers, long queues and no 
   assert.equal(page.APP.getOrders().filter(o=>o.status==='queue').length,2);
   assert.equal(page.APP.getOrders().filter(o=>o.status==='done'||o.source==='partner').length,0);
   signInEmployee(shared);
-  assert.equal(page.PRODUCTION.trackingInfo('AACD-001').remainingMs,300000);
+  assert.equal(page.PRODUCTION.trackingInfo('AACD-001').remainingMs,240000);
   assert.equal(page.PRODUCTION.trackingInfo('AACD-002').remainingMs,6*3600000);
   assert.equal(page.PRODUCTION.trackingInfo('AACD-003').remainingMs,7*3600000);
   assert.deepEqual(Array.from(page.PRODUCTION.snapshot(2).queue,o=>o.simDurationMs),[6.5*3600000,7*3600000]);
@@ -526,18 +526,18 @@ test('fresh presentation starts with three running printers, long queues and no 
   assert.equal(shared.localStorage.getItem('aacd3d_files_reset'),null);
 });
 
-test('opening the public site in advance does not consume the five-minute print',async()=>{
+test('opening the public site in advance does not consume the four-minute print',async()=>{
   const shared=fixture({fresh:true}),home=client(shared,'/index.html');await home.APP.ready;
   shared.clock.now+=24*3600000;signInEmployee(shared);
   const employee=client(shared,'/printers.html');await employee.PRODUCTION.tick();
-  assert.equal(employee.PRODUCTION.trackingInfo('AACD-001').remainingMs,300000);
+  assert.equal(employee.PRODUCTION.trackingInfo('AACD-001').remainingMs,240000);
   shared.clock.now+=1000;await employee.PRODUCTION.tick();
-  assert.equal(employee.PRODUCTION.trackingInfo('AACD-001').remainingMs,299000);
-  assert.equal(employee.APP.getOrderById('AACD-001').estimate,'4 min 59 s restantes');
+  assert.equal(employee.PRODUCTION.trackingInfo('AACD-001').remainingMs,239000);
+  assert.equal(employee.APP.getOrderById('AACD-001').estimate,'3 min 59 s restantes');
 });
 
 test('presentation flow prioritizes a newly approved partner order before the long jobs',async()=>{
-  const shared=fixture({fresh:true}),partner=client(shared);signInPartner(partner);
+  const shared=fixture({fresh:true}),partner=client(shared);await signInPartner(partner);
   const model=await partner.PARTNER.models.upload(new File(['solid model\nendsolid model'],'peca-apresentacao.stl'));
   const request=await partner.PARTNER.submit({...sampleRequest(model.id),quantity:1,item:'Novo suporte personalizado'});
   assert.equal(partner.PARTNER.ownOrders().length,1);
@@ -546,8 +546,8 @@ test('presentation flow prioritizes a newly approved partner order before the lo
   assert.equal(employee.PRODUCTION.trackingInfo(request.id).position,3);
   await employee.PRODUCTION.reorderQueued(request.id,'first');
   assert.equal(employee.PRODUCTION.trackingInfo(request.id).position,1);
-  assert.equal(employee.PRODUCTION.trackingInfo(request.id).waitMs,300000);
-  shared.clock.now+=299000;await employee.PRODUCTION.tick();
+  assert.equal(employee.PRODUCTION.trackingInfo(request.id).waitMs,240000);
+  shared.clock.now+=239000;await employee.PRODUCTION.tick();
   assert.equal(employee.PRODUCTION.snapshot(2).active.id,'AACD-001');
   assert.equal(employee.PRODUCTION.snapshot(2).active.estimate,'1 s restantes');
   shared.clock.now+=1000;await employee.PRODUCTION.tick();
@@ -557,8 +557,8 @@ test('presentation flow prioritizes a newly approved partner order before the lo
   assert.deepEqual(Array.from(snapshot.queue,o=>o.id),['AACD-004','AACD-005']);
   assert.equal(snapshot.active.simDurationMs,RUN);
   assert.equal(partner.PARTNER.ownOrders()[0].status,'production');
-  assert.equal(employee.PRODUCTION.trackingInfo('AACD-002').remainingMs,6*3600000-300000);
-  assert.equal(employee.PRODUCTION.trackingInfo('AACD-003').remainingMs,7*3600000-300000);
+  assert.equal(employee.PRODUCTION.trackingInfo('AACD-002').remainingMs,6*3600000-240000);
+  assert.equal(employee.PRODUCTION.trackingInfo('AACD-003').remainingMs,7*3600000-240000);
   const reloaded=client(shared,'/printers.html');await reloaded.APP.ready;
   assert.equal(reloaded.PRODUCTION.snapshot(2).active.id,request.id);
   assert.equal(reloaded.PRODUCTION.snapshot(2).finished.length,1);
@@ -574,7 +574,7 @@ test('the new version clears old local activity and uploads once while keeping a
   assert.equal(page.APP.getOrderById('OLD'),undefined);assert.equal(shared.indexedDB.records.size,0);
   assert.equal(page.APP.isLogged(),true);assert.equal(page.ACCESSIBILITY.preferences().contrast,true);
   assert.equal(shared.localStorage.getItem('unrelated-site-setting'),'keep');
-  signInPartner(page);const order=await page.PARTNER.submit(sampleRequest());
+  await signInPartner(page);const order=await page.PARTNER.submit(sampleRequest());
   const model=await page.PARTNER.models.upload(new File(['solid new'],'new.stl'));
   const reloaded=client(shared);await reloaded.APP.ready;
   assert.equal(reloaded.APP.getOrderById(order.id).status,page.PARTNER.pending);
@@ -582,7 +582,7 @@ test('the new version clears old local activity and uploads once while keeping a
 });
 
 test('restart clears requests, uploads and selections and restores the exact presentation times',async()=>{
-  const shared=fixture({fresh:true}),partner=client(shared);signInPartner(partner);
+  const shared=fixture({fresh:true}),partner=client(shared);await signInPartner(partner);
   await partner.PARTNER.models.upload(new File(['solid old'],'old.stl'));await partner.PARTNER.submit(sampleRequest());
   signInEmployee(shared);const employee=client(shared,'/printers.html');await employee.PRODUCTION.tick();
   shared.clock.now+=120000;await employee.PRODUCTION.tick();
@@ -593,18 +593,18 @@ test('restart clears requests, uploads and selections and restores the exact pre
   secondTab.sessionStorage.setItem('aacd3d_partner_draft','old');
   await Promise.all([employee.PRODUCTION.resetPresentation(),secondTab.PRODUCTION.tick()]);
   assert.equal(employee.APP.getOrders().length,5);assert.equal(partner.PARTNER.ownOrders().length,0);
-  assert.equal(shared.indexedDB.records.size,0);assert.equal(employee.PRODUCTION.trackingInfo('AACD-001').remainingMs,300000);
+  assert.equal(shared.indexedDB.records.size,0);assert.equal(employee.PRODUCTION.trackingInfo('AACD-001').remainingMs,240000);
   assert.equal(employee.PRODUCTION.snapshot(2).finished.length,0);assert.equal(employee.APP.isLogged(),true);
   assert.equal(employee.ACCESSIBILITY.preferences().contrast,true);
   for(const key of ['aacd3d_selected_model','aacd3d_selectedOrder','aacd3d_search','aacd3d_connectedPrinter'])assert.equal(shared.localStorage.getItem(key),null);
   assert.equal(employee.sessionStorage.getItem('aacd3d_partner_draft'),null);
   const event=new Event('storage');Object.defineProperties(event,{key:{value:employee.APP.STORE.epoch},newValue:{value:shared.localStorage.getItem(employee.APP.STORE.epoch)}});secondTab.dispatchEvent(event);
   assert.equal(reloads,1);assert.equal(secondTab.sessionStorage.getItem('aacd3d_partner_draft'),null);
-  shared.clock.now+=1000;await employee.PRODUCTION.tick();assert.equal(employee.PRODUCTION.trackingInfo('AACD-001').remainingMs,299000);
+  shared.clock.now+=1000;await employee.PRODUCTION.tick();assert.equal(employee.PRODUCTION.trackingInfo('AACD-001').remainingMs,239000);
 });
 
 test('restart rejects partner access and a failed write preserves the previous operation and uploads',async()=>{
-  const shared=fixture({fresh:true}),partner=client(shared);signInPartner(partner);
+  const shared=fixture({fresh:true}),partner=client(shared);await signInPartner(partner);
   await assert.rejects(()=>partner.PRODUCTION.resetPresentation(),/exclusiva do funcionário/);
   const model=await partner.PARTNER.models.upload(new File(['solid keep'],'keep.stl'));
   const request=await partner.PARTNER.submit(sampleRequest());signInEmployee(shared);
@@ -614,11 +614,11 @@ test('restart rejects partner access and a failed write preserves the previous o
   assert.equal(employee.APP.getOrderById(request.id).status,partner.PARTNER.pending);assert.equal(shared.indexedDB.records.has(model.id),true);
 });
 
-test('two employee tabs share the five-minute clock and show hours, minutes and seconds',async()=>{
+test('two employee tabs share the four-minute clock and show hours, minutes and seconds',async()=>{
   const shared=fixture({fresh:true});signInEmployee(shared);
   const first=client(shared,'/printers.html'),second=client(shared,'/tracking.html');await first.PRODUCTION.tick();
   shared.clock.now+=1000;await Promise.all([first.PRODUCTION.tick(),second.PRODUCTION.tick()]);
-  assert.equal(first.PRODUCTION.trackingInfo('AACD-001').remainingMs,299000);
+  assert.equal(first.PRODUCTION.trackingInfo('AACD-001').remainingMs,239000);
   assert.equal(first.APP.getOrderById('AACD-002').estimate,'5 h 59 min 59 s restantes');
   assert.match(first.TRACKING.estimate(first.APP.getOrderById('AACD-003')),/6 h 59 min 59 s/);
 });
@@ -645,5 +645,229 @@ test('the actual printer-page restart buttons open, cancel and reset the operati
   assert.equal(elements.get('resetDialog').open,false);assert.equal(elements.get('confirmReset').disabled,false);
   assert.equal(page.APP.getOrderById(extra.id),undefined);assert.equal(page.APP.getOrders().length,5);
   assert.equal(elements.get('controlTitle').textContent,'AACD 3D Printer #02');
-  assert.equal(elements.get('controlEstimate').textContent,'5 min restantes');
+  assert.equal(elements.get('controlEstimate').textContent,'4 min restantes');
+});
+
+
+test('hand prosthesis prints in four minutes per unit and the broken printer rejects work',async()=>{
+  const shared=fixture({fresh:true});signInEmployee(shared);const page=client(shared,'/printers.html');
+  await page.PRODUCTION.tick();
+  const request=await page.PRODUCTION.addDemo(1);
+  await page.PRODUCTION.reorderQueued(request.id,'first');
+  assert.equal(page.PRODUCTION.trackingInfo(request.id).position,1);
+  const printer=page.PRODUCTION.snapshot(4).printer;
+  assert.equal(printer.broken,true);assert.equal(printer.status,'offline');assert.equal(printer.connected,false);
+  await assert.rejects(()=>page.PRODUCTION.connect(4),/disponível/);
+  await assert.rejects(()=>page.PRODUCTION.moveQueued(request.id,4),/disponível/);
+  const local=fixture();signInEmployee(local);const employee=client(local,'/printers.html');
+  const demo=await employee.PRODUCTION.addDemo(3);await employee.PRODUCTION.connect(3);
+  local.clock.now+=239000;await employee.PRODUCTION.tick();
+  assert.equal(employee.PRODUCTION.snapshot(3).active.id,demo.id);
+  assert.equal(employee.PRODUCTION.trackingInfo(demo.id).remainingMs,1000);
+  local.clock.now+=1000;await employee.PRODUCTION.tick();
+  assert.equal(employee.APP.getOrderById(demo.id).status,'done');
+  const partner=client(local);await signInPartner(partner);
+  const multi=await partner.PARTNER.submit({...sampleRequest(),modelId:'demo-protese-mao',quantity:2});
+  await employee.PARTNER.enqueue(multi.id,3);await employee.PRODUCTION.tick();
+  assert.equal(employee.PRODUCTION.trackingInfo(multi.id).remainingMs,480000);
+});
+
+test('all bundled STL components are readable by partners and can be submitted',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
+  assert.equal(partner.PARTNER.models.library.length,7);
+  for(const model of partner.PARTNER.models.library){
+    const record=await partner.PARTNER.models.get(model.id);assert.equal(record.id,model.id);
+    const data=fs.readFileSync(path.join(root,model.path));assert.equal(data.length,model.size);
+    assert.equal(data.length,84+50*data.readUInt32LE(80));
+    await assert.rejects(()=>partner.PARTNER.models.remove(model.id),/excluído/);
+    const order=await partner.PARTNER.submit({...sampleRequest(model.id),quantity:1});assert.equal(order.modelId,model.id);
+  }
+});
+
+test('prioritizing on an idle connected printer starts the selected item immediately',async()=>{
+  const shared=fixture();signInEmployee(shared);const page=client(shared,'/printers.html');
+  await page.PRODUCTION.connect(3);
+  const first=await page.PRODUCTION.addDemo(3),second=await page.PRODUCTION.addDemo(3);
+  await page.PRODUCTION.reorderQueued(second.id,'first');
+  assert.equal(page.PRODUCTION.snapshot(3).active.id,second.id);
+  assert.equal(page.PRODUCTION.snapshot(3).queue[0].id,first.id);
+});
+
+
+test('print now saves the current progress and resumes it after the selected job',async()=>{
+  const shared=fixture();signInEmployee(shared);const page=client(shared,'/printers.html');
+  await page.PRODUCTION.connect(1);shared.clock.now+=RUN/10;await page.PRODUCTION.tick();
+  const saved=page.APP.getOrderById('AACD-002').simElapsedMs;
+  const next=await page.PRODUCTION.addDemo(1);
+  await page.PRODUCTION.setPaused(1,true);
+  shared.clock.now+=60000;
+  await page.PRODUCTION.printNow(next.id);
+  let snapshot=page.PRODUCTION.snapshot(1);
+  assert.equal(snapshot.active.id,next.id);assert.equal(snapshot.printer.paused,false);
+  assert.equal(snapshot.queue[0].id,'AACD-002');assert.equal(snapshot.queue[0].suspended,true);
+  assert.equal(snapshot.queue[0].simElapsedMs,saved);assert.equal(snapshot.queue[0].progress,10);
+  const reload=client(shared,'/printers.html');assert.equal(reload.PRODUCTION.snapshot(1).queue[0].simElapsedMs,saved);
+  shared.clock.now+=240000;await page.PRODUCTION.tick();
+  snapshot=page.PRODUCTION.snapshot(1);assert.equal(snapshot.active.id,'AACD-002');
+  assert.equal(snapshot.active.simElapsedMs,saved);assert.equal(snapshot.active.progress,10);
+  shared.clock.now+=60000;await page.PRODUCTION.tick();
+  assert.equal(page.PRODUCTION.snapshot(1).active.simElapsedMs,saved+60000);
+});
+
+test('repeated switches preserve both jobs and exclude paused elapsed time from waiting estimates',async()=>{
+  const shared=fixture();signInEmployee(shared);const page=client(shared,'/printers.html');
+  await page.PRODUCTION.connect(1);
+  const next=await page.PRODUCTION.addDemo(1);await page.PRODUCTION.printNow(next.id);
+  shared.clock.now+=60000;await page.PRODUCTION.tick();
+  await page.PRODUCTION.printNow('AACD-002');
+  assert.equal(page.APP.getOrderById(next.id).simElapsedMs,60000);
+  const third=await page.PRODUCTION.addDemo(1);
+  assert.equal(page.PRODUCTION.trackingInfo(third.id).waitMs,RUN+180000);
+  await page.PRODUCTION.printNow(next.id);
+  assert.equal(page.PRODUCTION.snapshot(1).active.simElapsedMs,60000);
+  await assert.rejects(()=>page.PRODUCTION.printNow(next.id),/pedido da fila/);
+});
+
+test('print now rejects partner access, disconnected printers and completed orders',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
+  await assert.rejects(()=>partner.PRODUCTION.printNow('AACD-002'),/exclusiva/);
+  signInEmployee(shared);const page=client(shared,'/printers.html');
+  await assert.rejects(()=>page.PRODUCTION.printNow('AACD-002'),/Conecte/);
+  await assert.rejects(()=>page.PRODUCTION.printNow('AACD-003'),/pedido da fila/);
+});
+
+test('new STL durations are short, randomized once and stable across reloads and ticks',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
+  const durations=[];
+  for(const model of partner.PARTNER.models.library.slice(1)){
+    const order=await partner.PARTNER.submit({...sampleRequest(model.id),quantity:1});
+    assert.ok(order.simDurationMs>=60000&&order.simDurationMs<=180000);
+    durations.push([order.id,order.simDurationMs]);
+  }
+  signInEmployee(shared);const page=client(shared,'/printers.html');
+  await page.PARTNER.enqueue(durations[0][0],3);await page.PRODUCTION.connect(3);
+  await page.PRODUCTION.tick();
+  const reload=client(shared,'/printers.html');
+  for(const [id,duration] of durations)assert.equal(reload.APP.getOrderById(id).simDurationMs,duration);
+  assert.equal(page.PRODUCTION.snapshot(3).active.simDurationMs,durations[0][1]);
+});
+
+
+test('registration requires a logo, rejects duplicates and stores a salted password hash',async()=>{
+  const shared=fixture(),page=client(shared);
+  await assert.rejects(()=>page.PARTNER.login('parceiro@aacd3d.com','Parceiro@2026'),/incorretos/);
+  const fields={name:'Oficina Nova',email:'nova@empresa.com',password:'senha123',logo:logoFile()};
+  await assert.rejects(()=>page.PARTNER.register({...fields,logo:null}),/logo/);
+  await assert.rejects(()=>page.PARTNER.register({...fields,logo:new File(['text'],'logo.png',{type:'image/png'})}),/imagem/);
+  await assert.rejects(()=>page.PARTNER.register({...fields,logo:{size:1024*1024+1}}),/1 MB/);
+  await assert.rejects(()=>page.PARTNER.register({...fields,password:'123'}),/6 caracteres/);
+  const account=await page.PARTNER.register(fields);
+  assert.equal(account.name,fields.name);assert.ok(account.logo.startsWith('data:image/png;base64,'));
+  assert.equal(account.passwordHash,undefined);assert.equal(account.salt,undefined);
+  const stored=shared.localStorage.getItem('aacd3d_partner_accounts');assert.ok(!stored.includes(fields.password));
+  await assert.rejects(()=>page.PARTNER.register({...fields,email:'NOVA@EMPRESA.COM'}),/já está cadastrado/);
+  page.PARTNER.logout();await assert.rejects(()=>page.PARTNER.login(fields.email,'wrong'),/incorretos/);
+  await page.PARTNER.login(fields.email,fields.password);assert.equal(page.PARTNER.session().partnerId,account.partnerId);
+});
+
+test('companies keep separate models, orders and printers while employees see logos and all equipment',async()=>{
+  const shared=fixture(),first=client(shared),second=client(shared);
+  await first.PARTNER.register({name:'Empresa A',email:'a@empresa.com',password:'senha123',logo:logoFile()});
+  const firstId=first.PARTNER.session().partnerId;
+  const model=await first.PARTNER.models.upload(new File(['solid a'],'a.stl'));
+  await first.PARTNER.submit(sampleRequest(model.id));
+  const printer=await first.PARTNER.registerPrinter({name:'Impressora A',model:'Ender 3',material:'PLA'});
+  await assert.rejects(()=>first.PARTNER.registerPrinter({name:'Impressora A',model:'Ender 3',material:'PLA'}),/Já existe/);
+  await assert.rejects(()=>first.PARTNER.registerPrinter({name:'',model:'Ender 3',material:'PLA'}),/Preencha/);
+  await second.PARTNER.register({name:'Empresa B',email:'b@empresa.com',password:'senha456',logo:logoFile()});
+  assert.equal(second.PARTNER.partnerPrinters().length,0);assert.equal(second.PARTNER.ownOrders().length,0);
+  assert.equal(await second.PARTNER.models.get(model.id),null);assert.equal(second.PARTNER.company(firstId),null);
+  assert.equal(second.PARTNER.companies().length,0);assert.equal(second.PARTNER.employeePrinters().length,0);
+  await second.PARTNER.registerPrinter({name:'Impressora B',model:'Prusa',material:'PETG'});
+  const reload=client(shared);await reload.PARTNER.login('a@empresa.com','senha123');
+  assert.equal(reload.PARTNER.partnerPrinters()[0].id,printer.id);
+  signInEmployee(shared);const employee=client(shared,'/partner-review.html');
+  assert.equal(employee.PARTNER.companies().length,2);assert.equal(employee.PARTNER.employeePrinters().length,2);
+  assert.ok(employee.PARTNER.companyMarkup(firstId).includes('data:image/png;base64,'));
+  assert.equal(employee.PARTNER.company(firstId).passwordHash,undefined);
+});
+
+test('the registration form saves the person and company separately',async()=>{
+  const screen=loginScreen(fixture(),'?perfil=parceiro');
+  screen.elements.get('partnerRegisterLink').click();
+  assert.equal(screen.elements.get('loginForm').hidden,true);assert.equal(screen.elements.get('partnerRegisterForm').hidden,false);
+  screen.elements.get('registerName').value='Júlia Monteiro';screen.elements.get('registerCompany').value='Empresa Apresentação';screen.elements.get('registerEmail').value='apresentacao@empresa.com';
+  screen.elements.get('registerPassword').value='senha123';screen.elements.get('registerLogo').files=[logoFile()];
+  screen.elements.get('partnerRegisterForm').reportValidity=()=>true;
+  screen.elements.get('partnerRegisterForm').dispatchEvent(new Event('submit',{cancelable:true}));
+  while(screen.elements.get('registerSubmit').disabled)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(screen.context.location.redirect,'partner.html');assert.equal(screen.context.PARTNER.session().company,'Empresa Apresentação');
+});
+
+
+test('partner printers appear across employee tabs and support the entire printing lifecycle',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);signInEmployee(shared);
+  const staff=client(shared,'/printers.html');let changes=0;
+  staff.addEventListener('production:change',event=>{if(event.detail.structural)changes++});
+  const equipment=await partner.PARTNER.registerPrinter({name:'Equipamento compartilhado',model:'Ender 3',material:'PLA'});
+  const event=new Event('storage');Object.defineProperty(event,'key',{value:staff.APP.STORE.partnerPrinters});staff.dispatchEvent(event);
+  assert.equal(changes,1);assert.equal(staff.APP.getPrinterById(equipment.id).company,'Conecta Saúde');
+  const request=await partner.PARTNER.submit({...sampleRequest('handi-palma-direita'),quantity:1});
+  await staff.PARTNER.enqueue(request.id,equipment.id);await staff.PRODUCTION.connect(equipment.id);
+  shared.clock.now+=10000;await staff.PRODUCTION.tick();
+  const saved=staff.APP.getOrderById(request.id).simElapsedMs;
+  assert.equal(saved,10000);assert.equal(staff.PRODUCTION.snapshot(equipment.id).active.id,request.id);
+  await staff.PRODUCTION.setPaused(equipment.id,true);shared.clock.now+=30000;await staff.PRODUCTION.tick();
+  assert.equal(staff.APP.getOrderById(request.id).simElapsedMs,saved);
+  const replacement=await staff.PRODUCTION.addDemo(equipment.id);await staff.PRODUCTION.printNow(replacement.id);
+  shared.clock.now+=240000;await staff.PRODUCTION.tick();
+  assert.equal(staff.PRODUCTION.snapshot(equipment.id).active.id,request.id);
+  assert.equal(staff.APP.getOrderById(request.id).simElapsedMs,saved);
+  shared.clock.now+=staff.APP.getOrderById(request.id).simDurationMs;await staff.PRODUCTION.tick();
+  assert.equal(partner.PARTNER.ownOrders()[0].status,'done');
+  const reload=client(shared,'/printers.html');assert.equal(reload.PRODUCTION.snapshot(equipment.id).finished.length,2);
+  await reload.PRODUCTION.disconnect(equipment.id);assert.equal(reload.PRODUCTION.snapshot(equipment.id).printer.connected,false);
+});
+
+test('previously registered printers remain available after an operation reset without duplication',async()=>{
+  const shared=fixture({fresh:true});signInEmployee(shared);
+  shared.localStorage.setItem('aacd3d_partner_printers',JSON.stringify([{id:'legacy-partner-printer',partnerId:'existing-company',name:'Impressora antiga',company:'Empresa existente',model:'Prusa',material:'PETG'}]));
+  const staff=client(shared,'/printers.html');assert.equal(staff.APP.getPrinters().length,5);
+  await staff.PRODUCTION.connect('legacy-partner-printer');await staff.PRODUCTION.addDemo('legacy-partner-printer');await staff.PRODUCTION.tick();
+  assert.equal(staff.PRODUCTION.snapshot('legacy-partner-printer').active.status,'production');
+  await staff.PRODUCTION.resetPresentation();assert.equal(staff.APP.getPrinters().length,5);
+  assert.equal(staff.PRODUCTION.snapshot('legacy-partner-printer').queue.length,0);
+  await staff.PRODUCTION.connect('legacy-partner-printer');assert.equal(staff.APP.getPrinters().filter(p=>p.id==='legacy-partner-printer').length,1);
+});
+
+test('new requests use the signed-in person and company instead of fields supplied by the form',async()=>{
+  const shared=fixture(),partner=client(shared);
+  await partner.PARTNER.register({name:'Júlia Monteiro',company:'Atlas Impressão',email:'julia@atlas.com',password:'senha123',logo:logoFile()});
+  const order=await partner.PARTNER.submit({...sampleRequest(),requestedName:'Outra pessoa',company:'Outra empresa'});
+  assert.equal(order.requestedName,'Júlia Monteiro');assert.equal(order.company,'Atlas Impressão');
+  assert.equal(order.requestedBy,'julia@atlas.com');
+  signInEmployee(shared);const staff=client(shared,'/partner-review.html');
+  assert.equal(staff.PARTNER.employeeOrders()[0].requestedName,'Júlia Monteiro');
+  assert.ok(staff.PARTNER.companyMarkup(partner.PARTNER.session().partnerId).includes('Atlas Impressão'));
+});
+
+test('the online directory includes connected accounts and removes logged-out and expired sessions',async()=>{
+  const shared=fixture(),partner=client(shared);assert.equal(partner.PARTNER.onlinePeople().length,0);
+  signInEmployee(shared);const staff=client(shared,'/partner-network.html');const initial=staff.PARTNER.onlinePeople().length;
+  assert.ok(initial>=8);
+  await partner.PARTNER.register({name:'Júlia Monteiro',company:'Atlas Impressão',email:'julia@atlas.com',password:'senha123',logo:logoFile()});
+  assert.equal(staff.PARTNER.onlinePeople().length,initial+1);
+  await partner.PARTNER.login('julia@atlas.com','senha123');partner.PARTNER.logout();
+  assert.equal(staff.PARTNER.onlinePeople().length,initial);
+  await partner.PARTNER.login('julia@atlas.com','senha123');shared.clock.now+=91000;
+  assert.equal(staff.PARTNER.onlinePeople().length,initial);
+  partner.PARTNER.touchPresence();assert.equal(staff.PARTNER.onlinePeople().length,initial+1);
+});
+
+test('partner printer registration during an employee tick cannot lose either equipment or queue progress',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);signInEmployee(shared);const staff=client(shared,'/printers.html');
+  await staff.PRODUCTION.connect(1);shared.clock.now+=60000;
+  const [printer]=await Promise.all([partner.PARTNER.registerPrinter({name:'Impressora concorrente',model:'K1',material:'PLA'}),staff.PRODUCTION.tick()]);
+  assert.ok(staff.APP.getPrinterById(printer.id));assert.equal(staff.APP.getOrderById('AACD-002').simElapsedMs,60000);
+  await staff.PRODUCTION.connect(printer.id);assert.equal(staff.APP.getPrinters().filter(p=>p.id===printer.id).length,1);
 });

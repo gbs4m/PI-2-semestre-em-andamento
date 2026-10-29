@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minhas impressoras | Conecta Parceiros</title><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/partners.css"><link rel="stylesheet" href="css/experience.css">
+<link rel="stylesheet" href="css/accessibility.css">
+</head>
+<body class="partner-page" data-page="partner-printers">
+  <header class="partner-header">
+    <a class="partner-brand" href="partner.html"><img src="assets/aacd-mark.jpg" alt="AACD"><span><strong>Conecta Parceiros</strong><small>Uma parceria que transforma</small></span></a>
+    <nav class="partner-nav" aria-label="Menu do parceiro"><a href="partner.html">Minhas solicitações</a><a href="partner-tracking.html">Acompanhamento</a><a href="partner-request.html">Nova solicitação</a><a href="partner-files.html">Visualizador 3D</a><a href="partner-printers.html" class="active" aria-current="page">Minhas impressoras</a></nav>
+    <div class="partner-account"><img data-partner-logo class="partner-company-logo" alt="Logo da empresa"><span class="partner-account-identity"><strong data-partner-name></strong><small data-partner-company></small></span><button type="button" data-partner-logout>Sair</button></div>
+  </header>
+  <main class="partner-main">
+    <section class="partner-hero"><div><span class="partner-eyebrow">Equipamentos da sua empresa</span><h1>Minhas impressoras</h1><p>Cadastre os equipamentos da sua empresa. Eles ficam disponíveis para a equipe AACD conectar, receber pedidos e acompanhar a impressão.</p></div></section>
+    <section class="partner-section"><h2>Cadastrar impressora</h2>
+      <form id="partnerPrinterForm" class="partner-printer-form">
+        <label>Nome da impressora<input name="name" maxlength="100" placeholder="Ex.: Impressora da oficina" required></label>
+        <label>Modelo<input name="model" maxlength="100" placeholder="Ex.: Creality Ender 3" required></label>
+        <label>Material<input name="material" maxlength="100" placeholder="Ex.: PLA, PETG ou TPU" required></label>
+        <p id="partnerPrinterError" role="alert" class="partner-form-error" hidden></p>
+        <button type="submit" class="btn btn-primary" id="partnerPrinterSubmit">Cadastrar impressora</button>
+        <p id="partnerPrinterSuccess" role="status" hidden></p>
+      </form>
+    </section>
+    <section class="partner-section"><h2>Equipamentos cadastrados</h2><div id="partnerPrinterList"></div></section>
+  </main>
+  <script src="js/core.js"></script><script src="js/accessibility.js"></script><script src="js/production.js"></script><script src="js/partner-core.js"></script><script src="js/partner-printers.js"></script>
+</body>
+</html>

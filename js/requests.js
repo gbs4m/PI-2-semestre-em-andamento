@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded',()=>{
   if(document.body.dataset.page!=='new-request'||!APP.requireAuth())return;
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const panels=[...document.querySelectorAll('.wizard-panel')],steps=[...document.querySelectorAll('.wizard-step')];
   let current=0,fileData=null,selectedPrinter=null;
   const $=id=>document.getElementById(id);
@@ -24,8 +25,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   drop.addEventListener('drop',event=>{event.preventDefault();drop.classList.remove('dragover');handleFile(event.dataTransfer.files[0])});input.addEventListener('change',()=>handleFile(input.files[0]));
   $('removeFile').addEventListener('click',()=>{fileData=null;input.value='';localStorage.removeItem('aacd3d_selected_model');$('fileCard').classList.remove('visible')});$('replaceFile').addEventListener('click',()=>input.click());
   const printers=APP.getPrinters().filter(printer=>printer.status!=='offline'),printerList=$('requestPrinters');
-  printerList.innerHTML=printers.map(printer=>`<label class="radio-card" data-pcard="${printer.id}"><div><strong>${printer.name}</strong><div style="color:var(--muted);font-size:.88rem;margin-top:4px">${printer.material} · ${PRODUCTION.snapshot(printer.id).queue.length} na fila</div></div><input type="radio" name="printer" value="${printer.id}"></label>`).join('')||'<p>Nenhuma impressora disponível.</p>';
-  printerList.addEventListener('change',event=>{selectedPrinter=Number(event.target.value);document.querySelectorAll('[data-pcard]').forEach(card=>card.classList.toggle('selected',Number(card.dataset.pcard)===selectedPrinter))});
+  printerList.innerHTML=printers.map(printer=>`<label class="radio-card" data-pcard="${printer.id}"><div><strong>${esc(printer.name)}</strong><div style="color:var(--muted);font-size:.88rem;margin-top:4px">${esc(printer.material)}${printer.company?' · '+esc(printer.company):''} · ${PRODUCTION.snapshot(printer.id).queue.length} na fila</div></div><input type="radio" name="printer" value="${printer.id}"></label>`).join('')||'<p>Nenhuma impressora disponível.</p>';
+  printerList.addEventListener('change',event=>{selectedPrinter=String(event.target.value);document.querySelectorAll('[data-pcard]').forEach(card=>card.classList.toggle('selected',String(card.dataset.pcard)===selectedPrinter))});
   function fillReview(){const printer=APP.getPrinterById(selectedPrinter);const values={reviewPatient:$('patient').value,reviewType:$('type').value,reviewDescription:$('description').value||'—',reviewFile:fileData.name,reviewPrinter:printer.name,reviewMaterial:printer.material};Object.entries(values).forEach(([id,value])=>$(id).textContent=value)}
   $('submitRequest').addEventListener('click',async event=>{
     const button=event.currentTarget;if(button.disabled)return;button.disabled=true;button.textContent='Enviando...';

@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   function updatePreview(){document.getElementById('partnerPreview').href='partner-files.html?model='+encodeURIComponent(model.value)}
   model.addEventListener('change',()=>{sessionStorage.setItem('aacd3d_partner_model',model.value);updatePreview()});
   try{
-    const records=[PARTNER.models.demo,...await PARTNER.models.list()];
+    const records=[...PARTNER.models.library,...await PARTNER.models.list()];
     model.innerHTML=records.map(record=>`<option value="${PARTNER.escape(record.id)}">${PARTNER.escape(record.name)}${record.origin==='demo'?' · biblioteca':''}</option>`).join('');
     const selected=sessionStorage.getItem('aacd3d_partner_model');if(records.some(record=>record.id===selected))model.value=selected;
     model.disabled=false;button.disabled=false;updatePreview();

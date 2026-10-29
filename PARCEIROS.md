@@ -5,8 +5,8 @@ O portal utiliza páginas próprias e o mesmo armazenamento local do protótipo.
 ## Acessos
 
 - Login do parceiro: `login.html?perfil=parceiro` (o endereço antigo `partner-login.html` também funciona)
-- E-mail: `parceiro@aacd3d.com`
-- Senha: `Parceiro@2026`
+- E-mail: o e-mail informado no cadastro
+- Senha: a senha informada no cadastro
 - Área do parceiro: `partner.html`
 - Visualizador: `partner-files.html`
 - Nova solicitação: `partner-request.html`
@@ -59,3 +59,5 @@ As fotos das impressoras ficam em `assets/printers`, com fontes e créditos em [
 ## Escopo do protótipo
 
 Os pedidos usam localStorage e os arquivos usam IndexedDB. Para demonstrar a troca entre os perfis, use o mesmo navegador, perfil e endereço do servidor (incluindo porta). Não há sincronização entre computadores ou navegadores diferentes. A autenticação e as restrições são demonstrações no frontend; acesso real de empresas exige backend, autenticação no servidor e banco de dados.
+
+O parceiro deve se cadastrar em **Primeiro acesso? Cadastrar empresa**, enviando nome, e-mail, senha e logo. O login começa vazio. Seus equipamentos podem ser cadastrados em **Minhas impressoras** e ficam visíveis ao funcionário em **Solicitações de parceiros**.

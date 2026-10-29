@@ -79,3 +79,7 @@
 .partner-page .files3d-upload-zone{cursor:pointer}
 @media(max-width:1000px){.partner-header{gap:16px}.partner-nav{order:3;width:100%;justify-content:center}.partner-account{margin-left:auto}.partner-form-layout{grid-template-columns:minmax(0,1fr) 270px}}
 @media(max-width:720px){.partner-main{padding:24px 16px 45px}.partner-header{padding:16px}.partner-account span{display:none}.partner-nav a{font-size:.72rem;padding:9px}.partner-hero{padding:25px}.partner-stats{grid-template-columns:1fr 1fr;gap:10px}.partner-stat{padding:18px}.partner-form-layout{grid-template-columns:1fr}.partner-form-grid{grid-template-columns:1fr}.partner-section{padding:20px}.partner-form-actions .btn{width:100%}.partner-login .login-v2-demo{gap:7px;padding:10px}.partner-login .login-v2-demo strong{font-size:.72rem}.partner-review-actions .btn{width:100%}}
+
+.partner-company-logo{width:48px;height:48px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid #eae3de;padding:4px}.partner-company-identity{display:flex;align-items:center;gap:12px;margin-bottom:12px}.partner-printer-form{display:grid;gap:16px;max-width:600px}.partner-printer-form label{display:grid;gap:8px;font-weight:700}.partner-printer-form input{padding:12px;border:1px solid #ddd;border-radius:10px;font:inherit}.partner-printer-form [hidden]{display:none!important}
+
+.partner-account-identity{display:grid;gap:4px}.partner-account-identity strong{font-size:.76rem}.partner-account-identity small{font-size:.65rem;color:#9b847b}
