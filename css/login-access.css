@@ -32,3 +32,21 @@
 .login-access .login-signup-arrow{font-size:1.35rem;color:#a41234}
 .login-access .login-back-to-signin{display:block;margin:18px auto 0;padding:8px;border:0;background:none;color:#8c3346;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
 .login-access .login-signup-callout:focus-visible,.login-access .login-back-to-signin:focus-visible{outline:3px solid #a41234;outline-offset:4px}
+.login-access.is-registering .login-v2-panel{align-items:start;padding-top:36px;padding-bottom:36px}
+.register-logo-fieldset{border:0;padding:0;margin:8px 0 19px;min-width:0}
+.register-logo-fieldset legend{font-size:.78rem;font-weight:800;color:#685049;margin-bottom:7px}
+.register-logo-fieldset>p{font-size:.73rem;line-height:1.65;color:#8d7970;margin:0 0 13px}
+.register-logo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.register-logo-option{position:relative;min-width:0;padding:7px;border:1px solid #e6dcd4;border-radius:12px;background:#fff;font:inherit;cursor:pointer;display:grid;gap:8px;color:#775e53;transition:border-color .15s,box-shadow .15s}
+.register-logo-image{display:grid;place-items:center;width:100%;height:48px;border-radius:7px;overflow:hidden;padding:7px}
+.register-logo-image img{display:block;width:100%;height:100%;object-fit:contain}
+.register-logo-option>span:nth-child(2){font-size:.65rem;font-weight:800;text-align:center;line-height:1.4}
+.register-logo-option:hover{border-color:#c87e90}.register-logo-option[aria-pressed=true]{border-color:#b10c35;box-shadow:0 0 0 2px #b10c3520;background:#fff6f8}
+.register-logo-check{position:absolute;right:3px;top:3px;display:none;place-items:center;width:18px;height:18px;border-radius:50%;background:#b10c35;color:#fff;font-size:.65rem}
+.register-logo-option[aria-pressed=true] .register-logo-check{display:grid}
+.register-logo-option:focus-visible{outline:3px solid #b10c35;outline-offset:3px}
+.register-logo-upload small{display:block;margin-top:7px;font-size:.69rem;color:#8d7970}
+.register-logo-selection{display:flex;align-items:center;gap:13px;margin:0 0 18px;padding:12px;border-radius:12px;background:#f9f4ef}
+.register-logo-preview{width:67px;height:51px;flex-shrink:0;border-radius:8px;padding:7px;object-fit:contain;border:1px solid #e7ddd5}
+.register-logo-selection p{font-size:.72rem;line-height:1.6;color:#795e53;margin:0;overflow-wrap:anywhere}
+@media(max-width:420px){.register-logo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.login-access.is-registering .login-v2-panel{padding-top:20px;padding-bottom:20px}}

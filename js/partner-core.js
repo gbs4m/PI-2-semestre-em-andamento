@@ -3,14 +3,26 @@
   const SESSION='aacd3d_partner_session';
   const REMEMBER='aacd3d_partner_remember';
   const ACCOUNTS='aacd3d_partner_accounts',PRINTERS='aacd3d_partner_printers',PRESENCE='aacd3d_partner_presence';
+  const LOGOS=Object.freeze([
+    {id:'usp',name:'USP',company:'Universidade de São Paulo',src:'assets/network/usp.svg',background:'#ffffff',category:'Universidade'},
+    {id:'unicamp',name:'Unicamp',company:'Universidade Estadual de Campinas',src:'assets/network/unicamp.svg',background:'#ffffff',category:'Universidade'},
+    {id:'ufabc',name:'UFABC',company:'Universidade Federal do ABC',src:'assets/network/ufabc.png',background:'#174c3c',category:'Universidade'},
+    {id:'mackenzie',name:'Mackenzie',company:'Universidade Presbiteriana Mackenzie',src:'assets/network/mackenzie.svg',background:'#b31b34',category:'Universidade'},
+    {id:'senai',name:'SENAI',company:'SENAI São Paulo',src:'assets/network/senai.svg',background:'#ffffff',category:'Educação e tecnologia'},
+    {id:'bosch',name:'Bosch',company:'Bosch',src:'assets/network/bosch.svg',background:'#ffffff',category:'Empresa'},
+    {id:'totvs',name:'TOTVS',company:'TOTVS',src:'assets/network/totvs.png',background:'#ffffff',category:'Empresa'},
+    {id:'weg',name:'WEG',company:'WEG',src:'assets/network/weg.png',background:'#ffffff',category:'Empresa'}
+  ].map(Object.freeze));
+  const logoBackground=src=>LOGOS.find(logo=>logo.src===src)?.background||'#ffffff';
   const NETWORK=[
-    {id:'network-01',name:'Marina Costa',company:'Universidade de São Paulo',logo:'assets/network/usp.png',city:'São Paulo, SP',role:'Pesquisa em tecnologia assistiva',category:'Universidade',color:'#1094ab'},
-    {id:'network-02',name:'Lucas Almeida',company:'Universidade Presbiteriana Mackenzie',logo:'assets/network/mackenzie.svg',city:'São Paulo, SP',role:'Engenharia e desenvolvimento de produto',category:'Universidade',color:'#bc1b32'},
-    {id:'network-03',name:'Camila Ribeiro',company:'SENAI São Paulo',logo:'assets/network/senai.svg',city:'São Paulo, SP',role:'Manufatura aditiva e prototipagem',category:'Educação e tecnologia',color:'#ba2334'},
-    {id:'network-04',name:'Rafael Santos',company:'Bosch',logo:'assets/network/bosch.svg',city:'Campinas, SP',role:'Engenharia de aplicação',category:'Empresa',color:'#375e79'},
-    {id:'network-05',name:'Beatriz Lima',company:'Universidade Presbiteriana Mackenzie',logo:'assets/network/mackenzie.svg',city:'São Paulo, SP',role:'Design de produtos acessíveis',category:'Universidade',color:'#88436b'},
-    {id:'network-06',name:'Pedro Oliveira',company:'SENAI São Paulo',logo:'assets/network/senai.svg',city:'São Paulo, SP',role:'Tecnologia de impressão 3D',category:'Educação e tecnologia',color:'#996044'},
-    {id:'network-07',name:'Ana Martins',company:'TOTVS',logo:'assets/network/totvs.png',city:'São Paulo, SP',role:'Integração de soluções digitais',category:'Empresa',color:'#007ba2'}
+    {id:'network-01',name:'Marina Costa',logoPreset:'usp',city:'São Paulo, SP',role:'Pesquisa em tecnologia assistiva',color:'#1094ab'},
+    {id:'network-02',name:'Lucas Almeida',logoPreset:'mackenzie',city:'Barueri, SP',role:'Engenharia e desenvolvimento de produto',color:'#bc1b32'},
+    {id:'network-03',name:'Camila Ribeiro',logoPreset:'senai',city:'Sorocaba, SP',role:'Manufatura aditiva e prototipagem',color:'#ba2334'},
+    {id:'network-04',name:'Rafael Santos',logoPreset:'bosch',city:'Campinas, SP',role:'Engenharia de aplicação',color:'#375e79'},
+    {id:'network-05',name:'Beatriz Lima',logoPreset:'unicamp',city:'Campinas, SP',role:'Design de produtos acessíveis',color:'#88436b'},
+    {id:'network-06',name:'Pedro Oliveira',logoPreset:'ufabc',city:'Santo André, SP',role:'Pesquisa em materiais e biomecânica',color:'#176b56'},
+    {id:'network-07',name:'Ana Martins',logoPreset:'totvs',city:'Belo Horizonte, MG',role:'Integração de soluções digitais',color:'#007ba2'},
+    {id:'network-08',name:'Gustavo Rocha',logoPreset:'weg',city:'Jaraguá do Sul, SC',role:'Automação e eficiência de produção',color:'#0b5fa0'}
   ];
   // Keep a readable pending status compatible with the unchanged employee tables.
   const PENDING='Aguardando análise';
@@ -26,7 +38,7 @@
     const now=Date.now(),presence=Object.values(read(PRESENCE,{}));
     return accounts().map(account=>{
       const active=presence.filter(p=>p.partnerId===account.partnerId&&p.expires>now&&now-p.lastSeen<=90000);
-      return {id:account.partnerId,name:account.name,company:account.company,logo:account.logo,role:'Representante da organização',city:'Cadastro no Conecta Parceiros',category:'Organização cadastrada',online:active.length>0,illustrative:false,createdAt:account.createdAt,lastSeen:Math.max(0,...active.map(p=>p.lastSeen)),color:'#9b2544'};
+      return {id:account.partnerId,name:account.name,company:account.company,logo:account.logo,logoBackground:logoBackground(account.logo),role:'Representante da organização',city:'Cadastro no Conecta Parceiros',category:'Organização cadastrada',online:active.length>0,illustrative:false,createdAt:account.createdAt,lastSeen:Math.max(0,...active.map(p=>p.lastSeen)),color:'#9b2544'};
     }).sort((a,b)=>Number(b.online)-Number(a.online)||(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
   }
   const notify=()=>{window.dispatchEvent(new Event('partner:data'))};
@@ -124,16 +136,20 @@
     }
   };
   const portal={
-    get account(){return session()},pending:PENDING,session,employee,reviewing,reviewer,requirePartner,requireEmployee,escape,models,
-    async register({name,company,email,password,logo}){
+    get account(){return session()},pending:PENDING,session,employee,reviewing,reviewer,requirePartner,requireEmployee,escape,models,logoPresets:LOGOS,
+    async register({name,company,email,password,logo,logoPreset}){
       name=clean(name,100);company=clean(company||name,100);email=clean(email).toLowerCase();
       if(!name||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||typeof password!=='string'||password.length<6)throw new Error('Informe nome, e-mail válido e senha com pelo menos 6 caracteres.');
       if(email==='gabriel@aacd3d.com')throw new Error('Use o e-mail da sua empresa parceira.');
-      const image=await logoData(logo),salt=crypto.randomUUID();
+      if(logo&&logoPreset)throw new Error('Escolha uma logo pronta ou envie a sua imagem.');
+      const preset=LOGOS.find(option=>option.id===logoPreset);
+      if(logoPreset&&!preset)throw new Error('Escolha uma logo disponível no cadastro.');
+      if(!logo&&!preset)throw new Error('Escolha uma logo pronta ou envie uma imagem PNG, JPEG ou WebP de até 1 MB.');
+      const image=preset?preset.src:await logoData(logo),salt=crypto.randomUUID();
       const hash=await passwordHash(password,salt);
       return locked(()=>{
         const records=accounts();if(records.some(account=>account.email===email))throw new Error('Este e-mail já está cadastrado. Entre na sua conta.');
-        const account={partnerId:crypto.randomUUID(),name,company,email,logo:image,salt,passwordHash:hash,createdAt:new Date().toISOString()};
+        const account={partnerId:crypto.randomUUID(),name,company,email,logo:image,logoPreset:preset?.id||null,salt,passwordHash:hash,createdAt:new Date().toISOString()};
         localStorage.setItem(ACCOUNTS,JSON.stringify([...records,account]));
         const result=startSession(account);notify();return result;
       });
@@ -148,10 +164,13 @@
       if(!employee()&&!session())return [];
       return registeredPeople().filter(person=>person.online);
     },
-    directoryPeople(){return employee()?[...registeredPeople(),...NETWORK.map(person=>({...person,online:false,illustrative:true}))]:[]},
+    directoryPeople(){return employee()?[...registeredPeople(),...NETWORK.map(person=>{
+      const logo=LOGOS.find(logo=>logo.id===person.logoPreset);
+      return {...person,company:logo.company,logo:logo.src,logoBackground:logo.background,category:logo.category,online:false,illustrative:true};
+    })]:[]},
     companies(){return employee()?accounts().map(publicAccount):[]},
     company(id){const account=accounts().find(a=>a.partnerId===id);return account&&(employee()||session()?.partnerId===id)?publicAccount(account):null},
-    companyMarkup(id){const account=portal.company(id);return account?`<span class="partner-company-identity"><img class="partner-company-logo" src="${escape(account.logo)}" alt="Logo de ${escape(account.company)}"><strong>${escape(account.company)}</strong></span>`:''},
+    companyMarkup(id){const account=portal.company(id);return account?`<span class="partner-company-identity"><img class="partner-company-logo" src="${escape(account.logo)}" alt="Logo de ${escape(account.company)}" style="background:${logoBackground(account.logo)}"><strong>${escape(account.company)}</strong></span>`:''},
     partnerPrinters(){const account=session();if(!account)throw new Error('Entre como parceiro.');return read(PRINTERS,[]).filter(p=>p.partnerId===account.partnerId)},
     employeePrinters(){return employee()?read(PRINTERS,[]):[]},
     async registerPrinter({name,model,material}){
@@ -207,7 +226,7 @@
     badge(status){return status===PENDING?'partner-status-pending':status==='queue'?'status-queue':status==='done'?'status-online':'status-busy'},
     shell(){
       if(!requirePartner())return false;
-      document.querySelectorAll('[data-partner-logo]').forEach(el=>{el.src=session().logo;el.alt='Logo de '+session().company});
+      document.querySelectorAll('[data-partner-logo]').forEach(el=>{el.src=session().logo;el.alt='Logo de '+session().company;el.style.background=logoBackground(session().logo)});
       document.querySelectorAll('[data-partner-name]').forEach(el=>el.textContent=session().name);
       document.querySelectorAll('[data-partner-company]').forEach(el=>el.textContent=session().company);
       document.querySelectorAll('[data-partner-logout]').forEach(el=>el.addEventListener('click',portal.logout));

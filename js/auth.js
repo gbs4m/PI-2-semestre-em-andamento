@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('loginEmployeeHelp').hidden=role==='partner';
     $('loginDemoBox').hidden=role==='partner';$('partnerRegisterLink').hidden=role!=='partner';
     $('partnerRegisterForm').hidden=true;form.hidden=false;
+    document.body.classList.toggle('is-registering',false);
     document.title=role==='partner'?'Conecta Parceiros | Entrar':'Funcionário | AACD 3D Connect';
     fillDemo();window.lucide?.createIcons();
     if(updateUrl){const params=new URLSearchParams(location.search);params.set('perfil',profile.param);history.replaceState(null,'',location.pathname+'?'+params.toString())}
@@ -53,22 +54,41 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
   $('partnerRegisterLink').addEventListener('click',()=>{
     form.hidden=true;$('partnerRegisterForm').hidden=false;$('partnerRegisterLink').hidden=true;
-    $('loginTitle').textContent='Cadastre sua empresa';$('loginDescription').textContent='Informe seus dados e envie a logo da empresa parceira.';
+    document.body.classList.toggle('is-registering',true);
+    $('loginTitle').textContent='Cadastre sua parceria';$('loginDescription').textContent='Informe seus dados e escolha uma logo pronta ou envie a sua.';
     $('registerName').focus();
   });
   $('backToPartnerLogin').addEventListener('click',()=>selectProfile('partner'));
-  let previewUrl;
+  let previewUrl,logoPreset='',suggestedCompany='';
+  const logoOptions=PARTNER.logoPresets;
+  $('registerLogoPresets').innerHTML=logoOptions.map(option=>`<button type="button" class="register-logo-option" data-logo-preset="${option.id}" aria-pressed="false" aria-label="Escolher logo ${PARTNER.escape(option.name)}"><span class="register-logo-image" style="background:${option.background}"><img src="${option.src}" alt="Logo ${PARTNER.escape(option.name)}" width="110" height="44"></span><span>${PARTNER.escape(option.name)}</span><span class="register-logo-check" aria-hidden="true">✓</span></button>`).join('');
+  function releasePreview(){if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=undefined}}
+  function updateLogoSelection(src,label,background='#ffffff'){
+    const preview=$('registerLogoPreview');preview.hidden=!src;
+    if(src){preview.src=src;preview.alt='Logo selecionada: '+label;preview.setAttribute('style','background:'+background)}else preview.removeAttribute('src');
+    $('registerLogoName').textContent=src?'Logo selecionada: '+label:'Nenhuma logo selecionada.';
+    document.querySelectorAll('[data-logo-preset]').forEach(option=>option.setAttribute('aria-pressed',String(option.dataset.logoPreset===logoPreset)));
+    $('registerError').hidden=true;
+  }
+  $('registerLogoPresets').addEventListener('click',event=>{
+    const button=event.target.closest('[data-logo-preset]');if(!button||button.disabled)return;
+    const option=logoOptions.find(option=>option.id===button.dataset.logoPreset);if(!option)return;
+    releasePreview();logoPreset=option.id;$('registerLogo').value='';
+    if(!$('registerCompany').value.trim()||$('registerCompany').value===suggestedCompany)$('registerCompany').value=option.company;
+    suggestedCompany=option.company;updateLogoSelection(option.src,option.name,option.background);
+  });
   $('registerLogo').addEventListener('change',()=>{
-    if(previewUrl)URL.revokeObjectURL(previewUrl);
-    const file=$('registerLogo').files[0];$('registerLogoPreview').hidden=!file;
-    if(file){previewUrl=URL.createObjectURL(file);$('registerLogoPreview').src=previewUrl}
+    releasePreview();logoPreset='';
+    const file=$('registerLogo').files?.[0];
+    if(file)previewUrl=URL.createObjectURL(file);
+    updateLogoSelection(previewUrl,file?.name||'');
   });
   $('partnerRegisterForm').addEventListener('submit',async event=>{
     event.preventDefault();const registration=$('partnerRegisterForm'),button=$('registerSubmit'),message=$('registerError');
     if(button.disabled||!registration.reportValidity())return;
     button.disabled=true;message.hidden=true;
     try{
-      await PARTNER.register({name:$('registerName').value,company:$('registerCompany').value,email:$('registerEmail').value,password:$('registerPassword').value,logo:$('registerLogo').files[0]});
+      await PARTNER.register({name:$('registerName').value,company:$('registerCompany').value,email:$('registerEmail').value,password:$('registerPassword').value,logo:logoPreset?undefined:$('registerLogo').files?.[0],logoPreset:logoPreset||undefined});
       location.replace('partner.html');
     }catch(err){message.textContent=err.message;message.hidden=false}finally{button.disabled=false}
   });

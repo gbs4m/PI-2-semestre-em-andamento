@@ -212,15 +212,18 @@ function loginScreen(shared=fixture(),search=''){
   const context=client(shared,'/login.html',search),html=fs.readFileSync(path.join(root,'login.html'),'utf8');
   const elements=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(match=>[match[1],new LoginElement()]));
   const buttons=['employee','partner'].map(role=>{const button=new LoginElement();button.dataset.loginRole=role;return button});
+  const logoButtons=context.PARTNER.logoPresets.map(preset=>{const button=new LoginElement();button.dataset.logoPreset=preset.id;button.closest=selector=>selector==='[data-logo-preset]'?button:null;return button});
   const body=new LoginElement();body.dataset.page='login';
   const ready=[];
-  context.document={body,getElementById:id=>elements.get(id),querySelectorAll:selector=>selector==='[data-login-role]'?buttons:[],addEventListener(name,callback){if(name==='DOMContentLoaded')ready.push(callback)}};
+  context.document={body,getElementById:id=>elements.get(id),querySelectorAll:selector=>selector==='[data-login-role]'?buttons:selector==='[data-logo-preset]'?logoButtons:[],addEventListener(name,callback){if(name==='DOMContentLoaded')ready.push(callback)}};
+  let blobNumber=0;const revoked=[];
+  context.URL={createObjectURL:()=>`blob:logo-${++blobNumber}`,revokeObjectURL:url=>revoked.push(url)};
   context.history={replaceState(_state,_title,url){const parsed=new URL(url,'http://localhost');context.location.pathname=parsed.pathname;context.location.search=parsed.search}};
   context.btoa=btoa;
   elements.get('loginForm').reportValidity=()=>!!elements.get('email').value&&!!elements.get('password').value;
   vm.runInContext(fs.readFileSync(path.join(root,'js/auth.js'),'utf8'),context);
   ready.forEach(callback=>callback());
-  return {context,shared,elements,buttons,async submit(){elements.get('loginForm').dispatchEvent(new Event('submit',{cancelable:true}));while(elements.get('loginSubmit').disabled&&!context.location.redirect)await new Promise(resolve=>setTimeout(resolve,10))}};
+  return {context,shared,elements,buttons,logoButtons,revoked,selectLogo(id){const button=logoButtons.find(button=>button.dataset.logoPreset===id);assert.ok(button);const event=new Event('click');Object.defineProperty(event,'target',{value:button});elements.get('registerLogoPresets').dispatchEvent(event)},async submit(){elements.get('loginForm').dispatchEvent(new Event('submit',{cancelable:true}));while(elements.get('loginSubmit').disabled&&!context.location.redirect)await new Promise(resolve=>setTimeout(resolve,10))}};
 }
 
 test('main login starts with the employee demo filled and opens the employee dashboard',async()=>{
@@ -1029,4 +1032,82 @@ test('presence refreshes leave pending review controls intact',async()=>{
   staff.addEventListener('partner:data',()=>data++);staff.addEventListener('partner:presence',()=>presence++);
   const event=new Event('storage');Object.defineProperty(event,'key',{value:'aacd3d_partner_presence'});staff.dispatchEvent(event);
   assert.equal(data,0);assert.equal(presence,1);
+});
+
+test('the logo catalog has readable local assets and the reference network uses distinct organizations',()=>{
+  const shared=fixture();signInEmployee(shared);const page=client(shared,'/partner-network.html'),logos=page.PARTNER.logoPresets;
+  assert.equal(logos.length,8);assert.equal(new Set(logos.map(logo=>logo.id)).size,logos.length);
+  for(const logo of logos){
+    const file=path.join(root,logo.src);assert.ok(fs.existsSync(file));assert.ok(fs.statSync(file).size>100);
+    if(logo.src.endsWith('.svg')){
+      const svg=fs.readFileSync(file,'utf8');assert.ok(svg.includes('<svg'));assert.ok(!/<script|foreignObject|\bonload=|javascript:/i.test(svg));
+    }
+  }
+  const usp=logos.find(logo=>logo.id==='usp');assert.equal(usp.src,'assets/network/usp.svg');
+  assert.match(fs.readFileSync(path.join(root,usp.src),'utf8'),/fill:#142d69/);
+  const people=page.PARTNER.directoryPeople();assert.equal(new Set(people.map(p=>p.company)).size,people.length);
+  assert.ok(new Set(people.map(p=>p.category)).size>=3);assert.ok(new Set(people.map(p=>p.city)).size>=5);
+  assert.ok(people.every(p=>!p.online&&p.illustrative));
+});
+
+test('registration with a preset works without a file and preserves the logo in login and employee views',async()=>{
+  const shared=fixture(),partner=client(shared);
+  const account=await partner.PARTNER.register({name:'Júlia Monteiro',company:'Projeto Acadêmico',email:'preset@example.test',password:'senha123',logoPreset:'ufabc'});
+  assert.equal(account.logo,'assets/network/ufabc.png');assert.equal(account.logoPreset,'ufabc');assert.equal(account.company,'Projeto Acadêmico');
+  partner.PARTNER.logout();const reload=client(shared);await reload.PARTNER.login('preset@example.test','senha123');
+  assert.equal(reload.PARTNER.session().logo,'assets/network/ufabc.png');
+  signInEmployee(shared);const staff=client(shared,'/partner-network.html'),person=staff.PARTNER.onlinePeople()[0];
+  assert.equal(person.name,account.name);assert.equal(person.logoBackground,'#174c3c');
+  assert.match(staff.PARTNER.companyMarkup(account.partnerId),/background:#174c3c/);
+});
+
+test('registration rejects unknown logo paths and ambiguous upload plus preset choices',async()=>{
+  const page=client(fixture()),fields={name:'Parceiro',company:'Organização',email:'logo@example.test',password:'senha123'};
+  await assert.rejects(()=>page.PARTNER.register({...fields,logoPreset:'https://example.test/logo.svg'}),/logo disponível/);
+  await assert.rejects(()=>page.PARTNER.register({...fields,logoPreset:'../../private.svg'}),/logo disponível/);
+  await assert.rejects(()=>page.PARTNER.register({...fields,logoPreset:'usp',logo:logoFile()}),/logo pronta ou envie/);
+  await assert.rejects(()=>page.PARTNER.register(fields),/Escolha uma logo/);
+  assert.equal(page.PARTNER.session(),null);
+});
+
+function fillRegistration(screen){
+  screen.elements.get('partnerRegisterLink').click();
+  screen.elements.get('registerName').value='Júlia Monteiro';screen.elements.get('registerEmail').value='form-logo@example.test';screen.elements.get('registerPassword').value='senha123';
+  screen.elements.get('partnerRegisterForm').reportValidity=()=>true;
+}
+async function submitRegistration(screen){
+  screen.elements.get('partnerRegisterForm').dispatchEvent(new Event('submit',{cancelable:true}));
+  while(screen.elements.get('registerSubmit').disabled)await new Promise(resolve=>setTimeout(resolve,10));
+}
+
+test('the registration picker previews logos, updates an empty organization and submits without uploading',async()=>{
+  const screen=loginScreen(fixture(),'?perfil=parceiro');fillRegistration(screen);
+  screen.selectLogo('usp');assert.equal(screen.elements.get('registerLogoPreview').src,'assets/network/usp.svg');
+  assert.equal(screen.elements.get('registerLogoPreview').hidden,false);assert.equal(screen.elements.get('registerCompany').value,'Universidade de São Paulo');
+  assert.equal(screen.logoButtons.find(button=>button.dataset.logoPreset==='usp').getAttribute('aria-pressed'),'true');
+  screen.selectLogo('ufabc');assert.equal(screen.elements.get('registerCompany').value,'Universidade Federal do ABC');
+  assert.equal(screen.elements.get('registerLogoPreview').getAttribute('style'),'background:#174c3c');
+  assert.equal(screen.logoButtons.find(button=>button.dataset.logoPreset==='usp').getAttribute('aria-pressed'),'false');
+  await submitRegistration(screen);assert.equal(screen.context.location.redirect,'partner.html');
+  assert.equal(screen.context.PARTNER.session().logoPreset,'ufabc');
+});
+
+test('changing the suggested logo preserves a custom organization name and supports switching to an upload',async()=>{
+  const screen=loginScreen(fixture(),'?perfil=parceiro');fillRegistration(screen);
+  screen.elements.get('registerCompany').value='Minha Organização';screen.selectLogo('bosch');screen.selectLogo('weg');
+  assert.equal(screen.elements.get('registerCompany').value,'Minha Organização');
+  screen.elements.get('registerLogo').files=[logoFile()];screen.elements.get('registerLogo').dispatchEvent(new Event('change'));
+  assert.equal(screen.elements.get('registerLogoPreview').src,'blob:logo-1');
+  assert.ok(screen.logoButtons.every(button=>button.getAttribute('aria-pressed')==='false'));
+  await submitRegistration(screen);assert.equal(screen.context.PARTNER.session().logoPreset,null);
+  assert.ok(screen.context.PARTNER.session().logo.startsWith('data:image/png;base64,'));
+});
+
+test('choosing a preset after a file releases the old preview and saves the preset',async()=>{
+  const screen=loginScreen(fixture(),'?perfil=parceiro');fillRegistration(screen);
+  screen.elements.get('registerLogo').files=[logoFile()];screen.elements.get('registerLogo').dispatchEvent(new Event('change'));
+  screen.selectLogo('mackenzie');assert.deepEqual(screen.revoked,['blob:logo-1']);
+  assert.equal(screen.elements.get('registerLogo').value,'');assert.equal(screen.elements.get('registerLogoPreview').getAttribute('style'),'background:#b31b34');
+  await submitRegistration(screen);assert.equal(screen.context.PARTNER.session().logoPreset,'mackenzie');
+  assert.equal(screen.context.PARTNER.session().logo,'assets/network/mackenzie.svg');
 });

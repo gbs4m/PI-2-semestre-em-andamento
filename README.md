@@ -63,7 +63,9 @@ Use **Imprimir agora** em um item da fila para pausar a peça atual e iniciar o 
 
 ## Cadastro de parceiros e impressoras
 
-O parceiro não tem conta pré-cadastrada. Em `login.html?perfil=parceiro`, escolha **Primeiro acesso? Cadastrar empresa**. O cadastro pede nome completo, empresa parceira, e-mail, senha (mínimo 6 caracteres) e logo PNG/JPEG/WebP de até 1 MB. Ao concluir, o parceiro entra no portal. A senha é armazenada como hash PBKDF2 com salt.
+O parceiro não tem conta pré-cadastrada. Em `login.html?perfil=parceiro`, escolha **Cadastrar minha parceria**. O cadastro pede nome completo, empresa ou instituição, e-mail, senha (mínimo 6 caracteres) e uma logo. É possível selecionar uma das 8 logos prontas ou enviar PNG/JPEG/WebP de até 1 MB. Ao concluir, o parceiro entra no portal. A senha é armazenada como hash PBKDF2 com salt.
+
+O seletor oferece USP, Unicamp, UFABC, Mackenzie, SENAI, Bosch, TOTVS e WEG, com prévia e indicação da escolha. O nome da organização é preenchido se estiver vazio; um nome personalizado é preservado. Enviar um arquivo substitui a opção pronta e escolher uma opção pronta substitui o arquivo. As logos são locais e mantêm o fundo adequado nos perfis, na rede e na análise de pedidos.
 
 Em **Minhas impressoras**, cadastre nome, modelo e material dos equipamentos. Em **Solicitações de parceiros**, o funcionário vê as empresas, suas logos e seus equipamentos, inclusive antes do primeiro pedido. As impressoras parceiras aparecem em Impressoras e filas e usam a mesma operação local das impressoras AACD: conexão, aprovação, fila, pausa, troca imediata, retomada e conclusão.
 
