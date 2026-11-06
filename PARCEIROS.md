@@ -27,8 +27,17 @@ O funcionário usa a opção **Funcionário** em `login.html`, com `gabriel@aacd
 
 ## Impressoras e filas
 
+### Sugerir uma peça sem arquivo
+
+1. Na página inicial do parceiro, escolha **Sugerir prótese ou peça**.
+2. Informe nome, tipo, quantidade e descreva a necessidade; não é preciso escolher modelo 3D.
+3. No funcionário, abra **Solicitações de parceiros → Sugestões de peças** e leia a descrição.
+4. Use **Anexar modelo ao pedido** para enviar STL/OBJ/3MF de até 50 MB ou selecionar um modelo da biblioteca.
+5. Confira o modelo, escolha a impressora e aprove. Sem o arquivo, o pedido permanece em análise e não entra na fila.
+6. O parceiro acompanha a mesma solicitação e pode visualizar o arquivo anexado pela equipe.
+
 - A página **Impressoras e filas** mostra as máquinas, a peça em produção, o progresso e os itens aguardando.
-- O cenário inicial contém três impressões em andamento: #01 com 6 horas restantes, #02 com 5 minutos e #03 com 7 horas. A fila da #02 contém dois trabalhos de 6h30 e 7h, sem histórico de conclusões nem solicitações antigas de parceiros.
+- O cenário inicial contém três impressões em andamento: #01 com 6 horas restantes, #02 com 4 minutos e #03 com 7 horas. A fila da #02 contém dois trabalhos de 6h30 e 7h, sem histórico de conclusões nem solicitações antigas de parceiros.
 - **Conectar e abrir painel** ativa a conexão simulada e o processamento da fila. Não há comunicação com equipamentos físicos.
 - Use **Pausar impressão**, **Retomar produção** e **Desconectar** para controlar a simulação sem perder o progresso.
 - **Produzir modelo da biblioteca** adiciona outro trabalho à fila.

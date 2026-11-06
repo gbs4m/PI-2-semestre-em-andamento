@@ -854,7 +854,7 @@ test('new requests use the signed-in person and company instead of fields suppli
 test('the online directory includes connected accounts and removes logged-out and expired sessions',async()=>{
   const shared=fixture(),partner=client(shared);assert.equal(partner.PARTNER.onlinePeople().length,0);
   signInEmployee(shared);const staff=client(shared,'/partner-network.html');const initial=staff.PARTNER.onlinePeople().length;
-  assert.ok(initial>=8);
+  assert.equal(initial,0);assert.ok(staff.PARTNER.directoryPeople().filter(person=>person.illustrative).length>=6);
   await partner.PARTNER.register({name:'Júlia Monteiro',company:'Atlas Impressão',email:'julia@atlas.com',password:'senha123',logo:logoFile()});
   assert.equal(staff.PARTNER.onlinePeople().length,initial+1);
   await partner.PARTNER.login('julia@atlas.com','senha123');partner.PARTNER.logout();
@@ -870,4 +870,163 @@ test('partner printer registration during an employee tick cannot lose either eq
   const [printer]=await Promise.all([partner.PARTNER.registerPrinter({name:'Impressora concorrente',model:'K1',material:'PLA'}),staff.PRODUCTION.tick()]);
   assert.ok(staff.APP.getPrinterById(printer.id));assert.equal(staff.APP.getOrderById('AACD-002').simElapsedMs,60000);
   await staff.PRODUCTION.connect(printer.id);assert.equal(staff.APP.getPrinters().filter(p=>p.id===printer.id).length,1);
+});
+
+const sampleSuggestion=()=>({...sampleRequest(),quantity:1,requestKind:'suggestion',modelId:undefined,item:'Órtese para apoio de punho',type:'Órtese',description:'Uma peça leve para apoiar o punho, com ajuste da fixação.'});
+
+test('suggestions keep the partner description without a model and cannot be queued prematurely',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
+  const request=await partner.PARTNER.submit({...sampleSuggestion(),modelId:'demo-protese-mao',needsModel:false,status:'queue'});
+  assert.equal(request.modelId,null);assert.equal(request.file,null);assert.equal(request.needsModel,true);
+  assert.equal(request.status,partner.PARTNER.pending);assert.equal(request.description,sampleSuggestion().description);
+  assert.match(partner.TRACKING.estimate(request),/aguardando modelo 3D/);
+  assert.equal(partner.PARTNER.ownOrders()[0].id,request.id);
+  signInEmployee(shared);const staff=client(shared,'/partner-review.html');
+  await assert.rejects(()=>staff.PARTNER.enqueue(request.id,3),/Anexe um modelo 3D/);
+  assert.equal(staff.APP.getOrderById(request.id).status,partner.PARTNER.pending);
+  await assert.rejects(()=>partner.PARTNER.submit({...sampleSuggestion(),description:'curta'}),/10 caracteres/);
+  await assert.rejects(()=>partner.PARTNER.submit({...sampleRequest(),modelId:undefined}),/modelo 3D/);
+});
+
+test('employee attaches a library model and the same suggestion completes the production lifecycle',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
+  const request=await partner.PARTNER.submit(sampleSuggestion());signInEmployee(shared);
+  const staff=client(shared,'/partner-review.html');let updates=0;staff.addEventListener('partner:data',()=>updates++);
+  const attached=await staff.PARTNER.attachModel(request.id,{modelId:'handi-falange-distal'});
+  assert.equal(attached.id,request.id);assert.equal(attached.needsModel,false);assert.equal(attached.requestKind,'suggestion');
+  assert.equal(attached.modelAttachedBy,'gabriel@aacd3d.com');assert.ok(attached.modelAttachedAt);assert.equal(updates,1);
+  assert.equal((await partner.PARTNER.models.get(attached.modelId)).id,'handi-falange-distal');
+  assert.ok(attached.simDurationMs>=60000&&attached.simDurationMs<=180000);
+  await staff.PARTNER.enqueue(request.id,3);await staff.PRODUCTION.connect(3);
+  shared.clock.now+=attached.simDurationMs;await staff.PRODUCTION.tick();
+  assert.equal(partner.PARTNER.ownOrders()[0].status,'done');assert.equal(partner.PARTNER.ownOrders()[0].progress,100);
+  assert.equal(partner.PARTNER.ownOrders()[0].description,sampleSuggestion().description);
+});
+
+test('employee-uploaded model bytes belong to the requesting company and remain private to other partners',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
+  const request=await partner.PARTNER.submit(sampleSuggestion());signInEmployee(shared);
+  const staff=client(shared,'/partner-review.html'),file=new File(['solid suporte\nendsolid suporte'],'suporte-punho.stl');
+  const attached=await staff.PARTNER.attachModel(request.id,{file});
+  const record=await partner.PARTNER.models.get(attached.modelId);
+  assert.equal(await record.blob.text(),await file.text());assert.equal(record.ownerId,partner.PARTNER.session().partnerId);
+  assert.equal(attached.file,file.name);assert.equal(partner.PARTNER.ownOrders()[0].needsModel,false);
+  const other=client(shared);await other.PARTNER.register({name:'Outra Pessoa',company:'Outra Organização',email:'outra@example.test',password:'senha123',logo:logoFile()});
+  assert.equal(await other.PARTNER.models.get(attached.modelId),null);assert.equal(other.PARTNER.ownOrders().length,0);
+});
+
+test('attachments reject partner controls, invalid files, missing requests and duplicate files',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
+  const request=await partner.PARTNER.submit(sampleSuggestion());
+  await assert.rejects(()=>partner.PARTNER.attachModel(request.id,{modelId:'demo-protese-mao'}),/exclusiva do funcionário/);
+  await assert.rejects(()=>partner.PRODUCTION.attachPartnerModel(request.id,{id:'bad',name:'bad.stl'}),/exclusiva do funcionário/);
+  signInEmployee(shared);const staff=client(shared,'/partner-review.html');
+  await assert.rejects(()=>staff.PARTNER.attachModel('missing',{modelId:'demo-protese-mao'}),/aguardando um arquivo/);
+  await assert.rejects(()=>staff.PARTNER.attachModel(request.id,{file:new File(['text'],'bad.txt')}),/STL, OBJ ou 3MF/);
+  await assert.rejects(()=>staff.PARTNER.attachModel(request.id,{file:new File([],'empty.stl')}),/não vazio/);
+  await assert.rejects(()=>staff.PARTNER.attachModel(request.id,{file:{name:'large.stl',size:51*1024*1024}}),/50 MB/);
+  await assert.rejects(()=>staff.PARTNER.attachModel(request.id,{modelId:'other-company-model'}),/Selecione um arquivo/);
+  await staff.PARTNER.attachModel(request.id,{modelId:'demo-protese-mao'});
+  await assert.rejects(()=>staff.PARTNER.attachModel(request.id,{modelId:'handi-falange-distal'}),/aguardando um arquivo/);
+});
+
+test('failed and concurrent attachments preserve the request and leave no orphan uploads',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
+  const request=await partner.PARTNER.submit(sampleSuggestion());signInEmployee(shared);
+  const staff=client(shared,'/partner-review.html'),other=client(shared,'/partner-review.html');
+  shared.localStorage.failNext('aacd3d_orders');
+  await assert.rejects(()=>staff.PARTNER.attachModel(request.id,{file:new File(['solid a'],'a.stl')}),/Storage full/);
+  assert.equal(shared.indexedDB.records.size,0);assert.equal(staff.APP.getOrderById(request.id).needsModel,true);
+  const results=await Promise.allSettled([staff.PARTNER.attachModel(request.id,{file:new File(['solid a'],'a.stl')}),other.PARTNER.attachModel(request.id,{file:new File(['solid b'],'b.stl')})]);
+  assert.equal(results.filter(result=>result.status==='fulfilled').length,1);assert.equal(shared.indexedDB.records.size,1);
+  assert.equal(staff.APP.getOrders().filter(order=>order.id===request.id).length,1);
+});
+
+test('new registered people lead the directory and reference brands never inflate online counts',async()=>{
+  const shared=fixture();signInEmployee(shared);const staff=client(shared,'/partner-network.html'),partner=client(shared);
+  assert.equal(staff.PARTNER.onlinePeople().length,0);
+  const reference=staff.PARTNER.directoryPeople();assert.ok(reference.length>=6);assert.ok(reference.every(p=>p.illustrative&&!p.online));
+  for(const person of reference){assert.ok(fs.existsSync(path.join(root,person.logo)));assert.ok(fs.statSync(path.join(root,person.logo)).size>100)}
+  const account=await partner.PARTNER.register({name:'Júlia Monteiro',company:'Oficina Nova',email:'julia@example.test',password:'senha123',logo:logoFile()});
+  const person=staff.PARTNER.directoryPeople()[0];assert.equal(person.id,account.partnerId);assert.equal(person.name,account.name);assert.equal(person.company,account.company);
+  assert.equal(person.online,true);assert.equal(person.illustrative,false);assert.equal(person.logo,account.logo);
+  assert.equal(staff.PARTNER.onlinePeople().length,1);assert.equal(person.passwordHash,undefined);
+  partner.PARTNER.logout();assert.equal(staff.PARTNER.onlinePeople().length,0);
+  assert.equal(staff.PARTNER.directoryPeople().find(p=>p.id===account.partnerId).online,false);
+});
+
+function markupElements(name){
+  const html=fs.readFileSync(path.join(root,name),'utf8');
+  return new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(match=>{const element=new LoginElement();element.style={setProperty(){}};element.scrollIntoView=()=>{};return [match[1],element]}));
+}
+
+test('the people page updates immediately when a new registration arrives from another tab',async()=>{
+  const shared=fixture();signInEmployee(shared);const staff=client(shared,'/partner-network.html'),partner=client(shared),elements=markupElements('partner-network.html');let ready;
+  elements.get('networkStatus').value='all';
+  staff.document={getElementById:id=>elements.get(id),addEventListener(name,callback){if(name==='DOMContentLoaded')ready=callback}};staff.setInterval=()=>1;
+  vm.runInContext(fs.readFileSync(path.join(root,'js/partner-network.js'),'utf8'),staff);ready();
+  assert.equal(elements.get('networkOnlineCount').textContent,0);
+  await partner.PARTNER.register({name:'Marina Nova',company:'Empresa Recém-cadastrada',email:'marina@example.test',password:'senha123',logo:logoFile()});
+  const event=new Event('storage');Object.defineProperty(event,'key',{value:'aacd3d_partner_presence'});staff.dispatchEvent(event);
+  assert.equal(elements.get('networkOnlineCount').textContent,1);assert.equal(elements.get('networkCompanyCount').textContent,1);
+  assert.match(elements.get('networkPeople').innerHTML,/Marina Nova/);assert.match(elements.get('networkPeople').innerHTML,/Online agora/);
+  elements.get('networkStatus').value='online';elements.get('networkStatus').dispatchEvent(new Event('change'));
+  assert.ok(!elements.get('networkPeople').innerHTML.includes('Perfil de referência'));
+  assert.match(elements.get('networkPeople').innerHTML,/Empresa Recém-cadastrada/);
+});
+
+test('employee review form displays the suggestion, attaches a model and enables approval for the same request',async()=>{
+  const shared=fixture(),partner=client(shared);await signInPartner(partner);
+  const request=await partner.PARTNER.submit(sampleSuggestion());signInEmployee(shared);
+  const staff=client(shared,'/partner-review.html'),elements=markupElements('partner-review.html');let ready;
+  staff.document={getElementById:id=>elements.get(id),querySelectorAll:()=>[],addEventListener(name,callback){if(name==='DOMContentLoaded')ready=callback}};staff.APP.toast=()=>{};
+  vm.runInContext(fs.readFileSync(path.join(root,'js/partner-review.js'),'utf8'),staff);ready();
+  const list=elements.get('partnerReviewList');assert.match(list.innerHTML,/Sugestão de peça/);assert.match(list.innerHTML,/Uma peça leve para apoiar o punho/);
+  assert.match(list.innerHTML,/Anexe o modelo 3D para liberar a aprovação/);
+  const attach={dataset:{attachOrder:request.id},elements:{modelFile:{files:[]},modelId:{value:'handi-falange-distal'}},querySelector:()=>({disabled:false})};attach.closest=()=>attach;
+  const event=new Event('submit',{cancelable:true});Object.defineProperty(event,'target',{value:attach});list.dispatchEvent(event);await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(staff.APP.getOrderById(request.id).needsModel,false);assert.match(list.innerHTML,/Conferir modelo 3D/);
+  assert.ok(!list.innerHTML.includes('Anexe o modelo 3D para liberar a aprovação'));
+  const approval={dataset:{reviewOrder:request.id},elements:{printerId:{value:'3'}},querySelector:()=>({disabled:false})};approval.closest=()=>approval;
+  const submit=new Event('submit',{cancelable:true});Object.defineProperty(submit,'target',{value:approval});list.dispatchEvent(submit);await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(staff.APP.getOrderById(request.id).status,'queue');assert.equal(elements.get('reviewSuccess').hidden,false);
+});
+
+async function requestScreen(search='',libraryError=false){
+  const shared=fixture(),page=client(shared,'/partner-request.html',search);await signInPartner(page);
+  const elements=markupElements('partner-request.html'),form=elements.get('partnerRequestForm');
+  const fields={item:elements.get('partnerItem'),type:elements.get('partnerType'),quantity:elements.get('partnerQuantity'),reference:elements.get('partnerReference'),description:elements.get('partnerDescription'),modelId:elements.get('partnerModel')};
+  Object.assign(fields.item,{value:'Apoio de punho'});fields.type.value='Órtese';fields.quantity.value='1';fields.description.value='Precisamos de um apoio leve para o punho.';fields.modelId.value='demo-protese-mao';
+  const modes=['suggestion','model'].map(value=>{const mode=new LoginElement();mode.value=value;return mode});
+  form.elements=fields;form.querySelectorAll=()=>modes;form.reportValidity=()=>true;
+  let ready;page.document={body:{classList:{contains:()=>false,add(){}}},querySelectorAll:()=>[],getElementById:id=>elements.get(id),addEventListener(name,callback){if(name==='DOMContentLoaded')ready=callback}};
+  page.scrollTo=()=>{};
+  page.FormData=class{constructor(){this.data=new Map([...Object.entries(fields).filter(([,input])=>!input.disabled).map(([name,input])=>[name,input.value]),['requestKind',modes.find(mode=>mode.checked)?.value]])}[Symbol.iterator](){return this.data[Symbol.iterator]()}};
+  if(libraryError)page.PARTNER.models.list=async()=>{throw new Error('Biblioteca indisponível')};
+  vm.runInContext(fs.readFileSync(path.join(root,'js/partner-request.js'),'utf8'),page);await ready();
+  return {page,elements,form,modes,fields,async submit(){form.dispatchEvent(new Event('submit',{cancelable:true}));await new Promise(resolve=>setImmediate(resolve))}};
+}
+
+test('the partner request form starts in suggestion mode and submits without a model even if the library fails',async()=>{
+  const screen=await requestScreen('',true);
+  assert.equal(screen.modes[0].checked,true);assert.equal(screen.fields.modelId.disabled,true);
+  assert.equal(screen.elements.get('partnerModelSection').hidden,true);assert.equal(screen.elements.get('partnerSubmit').disabled,false);
+  await screen.submit();const request=screen.page.PARTNER.ownOrders()[0];
+  assert.equal(request.requestKind,'suggestion');assert.equal(request.modelId,null);assert.equal(request.needsModel,true);
+  assert.equal(screen.elements.get('partnerRequestSuccess').hidden,false);assert.match(screen.elements.get('partnerSuccessMessage').textContent,/anexar o arquivo/);
+});
+
+test('the model request form keeps the existing viewer flow and accepts optional description',async()=>{
+  const screen=await requestScreen('?modo=modelo');
+  assert.equal(screen.modes[1].checked,true);assert.equal(screen.fields.modelId.disabled,false);
+  assert.equal(screen.elements.get('partnerModelSection').hidden,false);assert.equal(screen.fields.description.required,false);
+  screen.fields.description.value='';await screen.submit();
+  const request=screen.page.PARTNER.ownOrders()[0];assert.equal(request.requestKind,'model');assert.equal(request.modelId,'demo-protese-mao');assert.equal(request.needsModel,false);
+});
+
+test('presence refreshes leave pending review controls intact',async()=>{
+  const shared=fixture();signInEmployee(shared);const staff=client(shared,'/partner-review.html');let data=0,presence=0;
+  staff.addEventListener('partner:data',()=>data++);staff.addEventListener('partner:presence',()=>presence++);
+  const event=new Event('storage');Object.defineProperty(event,'key',{value:'aacd3d_partner_presence'});staff.dispatchEvent(event);
+  assert.equal(data,0);assert.equal(presence,1);
 });

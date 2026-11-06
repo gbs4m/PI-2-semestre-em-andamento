@@ -17,7 +17,7 @@ Para a opção **Parceiro**, clique em **Primeiro acesso? Cadastrar empresa** e 
 ## Fluxo
 `index.html` → `login.html` → autenticação → `dashboard.html`
 
-O painel também mantém as páginas de Impressoras, Nova Solicitação, Pedidos e Detalhes do Pedido.
+O painel também mantém as páginas de Impressoras, Nova peça, Pedidos e Detalhes do Pedido.
 
 A aba **Solicitações de parceiros**, destacada no menu do funcionário, permite conferir modelos e aprovar pedidos para uma impressora. Em **Impressoras e filas**, o botão **Conectar** ativa a produção local com progresso automático, pausa, retomada e início do próximo item da fila. O funcionamento completo está documentado em [PARCEIROS.md](PARCEIROS.md).
 
@@ -70,3 +70,13 @@ Em **Minhas impressoras**, cadastre nome, modelo e material dos equipamentos. Em
 Este projeto funciona localmente com Live Server: contas, logos e equipamentos ficam neste navegador e endereço. Para a apresentação, use abas do mesmo navegador e a mesma URL (não misture localhost e 127.0.0.1). Não há servidor de autenticação nem sincronização entre computadores.
 
 O menu **Pessoas online** mostra a rede de parceiros, com pesquisa por nome e empresa. Cada solicitação identifica a pessoa responsável e sua empresa no painel, na fila, no acompanhamento e nos detalhes do pedido.
+
+## Sugestões de peças e pessoas online
+
+No portal do parceiro, **Sugerir prótese ou peça** permite enviar nome, tipo, quantidade e descrição sem arquivo 3D. **Já tenho um modelo 3D** mantém o fluxo pela biblioteca e pelo visualizador. O rascunho guarda o modo escolhido e os campos preenchidos.
+
+Em **Solicitações de parceiros → Sugestões de peças**, o funcionário lê a necessidade e pode **Anexar modelo ao pedido**, enviando STL/OBJ/3MF de até 50 MB ou escolhendo um componente da biblioteca. A aprovação só é liberada depois do anexo. O arquivo fica acessível à empresa solicitante e o mesmo pedido segue para fila, produção e conclusão.
+
+O cadastro inicia a sessão e coloca a pessoa no início de **Pessoas online**, com seu nome, organização e logo. O contador considera somente sessões ativas, com atualização entre abas. Quem saiu da sessão continua no diretório como cadastrado, sem o indicador online. Os filtros separam pessoas online, cadastradas e perfis de referência. As atualizações de presença não recarregam os formulários de análise.
+
+Os perfis de referência utilizam nomes fictícios e logos públicas de universidades e empresas. Eles não contam como pessoas online nem como organizações cadastradas. As fontes estão em [assets/network/CREDITS.md](assets/network/CREDITS.md). Para mostrar um novo cadastro durante a apresentação, mantenha funcionário e parceiro em abas do mesmo navegador e no mesmo endereço do Live Server.

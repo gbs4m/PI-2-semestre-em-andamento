@@ -4,14 +4,13 @@
   const REMEMBER='aacd3d_partner_remember';
   const ACCOUNTS='aacd3d_partner_accounts',PRINTERS='aacd3d_partner_printers',PRESENCE='aacd3d_partner_presence';
   const NETWORK=[
-    {id:'network-01',name:'Marina Costa',company:'Forma Assistiva',city:'São Paulo, SP',role:'Engenheira de produto',color:'#9b2544'},
-    {id:'network-02',name:'Lucas Almeida',company:'Nexo 3D',city:'Campinas, SP',role:'Coordenador de impressão',color:'#315b70'},
-    {id:'network-03',name:'Camila Ribeiro',company:'Movva Tecnologia',city:'Santos, SP',role:'Designer de produto',color:'#7a5d3a'},
-    {id:'network-04',name:'Rafael Santos',company:'Órbita Ortopedia',city:'Curitiba, PR',role:'Especialista em próteses',color:'#4c6b56'},
-    {id:'network-05',name:'Beatriz Lima',company:'Forma Assistiva',city:'São Paulo, SP',role:'Coordenadora de parcerias',color:'#655480'},
-    {id:'network-06',name:'Pedro Oliveira',company:'Impulso Digital',city:'São Carlos, SP',role:'Técnico de manufatura',color:'#996044'},
-    {id:'network-07',name:'Ana Martins',company:'Vértice Soluções',city:'Belo Horizonte, MG',role:'Engenheira de aplicação',color:'#376b68'},
-    {id:'network-08',name:'Gustavo Rocha',company:'Nexo 3D',city:'Campinas, SP',role:'Analista de produção',color:'#696075'}
+    {id:'network-01',name:'Marina Costa',company:'Universidade de São Paulo',logo:'assets/network/usp.png',city:'São Paulo, SP',role:'Pesquisa em tecnologia assistiva',category:'Universidade',color:'#1094ab'},
+    {id:'network-02',name:'Lucas Almeida',company:'Universidade Presbiteriana Mackenzie',logo:'assets/network/mackenzie.svg',city:'São Paulo, SP',role:'Engenharia e desenvolvimento de produto',category:'Universidade',color:'#bc1b32'},
+    {id:'network-03',name:'Camila Ribeiro',company:'SENAI São Paulo',logo:'assets/network/senai.svg',city:'São Paulo, SP',role:'Manufatura aditiva e prototipagem',category:'Educação e tecnologia',color:'#ba2334'},
+    {id:'network-04',name:'Rafael Santos',company:'Bosch',logo:'assets/network/bosch.svg',city:'Campinas, SP',role:'Engenharia de aplicação',category:'Empresa',color:'#375e79'},
+    {id:'network-05',name:'Beatriz Lima',company:'Universidade Presbiteriana Mackenzie',logo:'assets/network/mackenzie.svg',city:'São Paulo, SP',role:'Design de produtos acessíveis',category:'Universidade',color:'#88436b'},
+    {id:'network-06',name:'Pedro Oliveira',company:'SENAI São Paulo',logo:'assets/network/senai.svg',city:'São Paulo, SP',role:'Tecnologia de impressão 3D',category:'Educação e tecnologia',color:'#996044'},
+    {id:'network-07',name:'Ana Martins',company:'TOTVS',logo:'assets/network/totvs.png',city:'São Paulo, SP',role:'Integração de soluções digitais',category:'Empresa',color:'#007ba2'}
   ];
   // Keep a readable pending status compatible with the unchanged employee tables.
   const PENDING='Aguardando análise';
@@ -23,7 +22,15 @@
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const accounts=()=>read(ACCOUNTS,[]);
   const publicAccount=({passwordHash,salt,...account})=>account;
+  function registeredPeople(){
+    const now=Date.now(),presence=Object.values(read(PRESENCE,{}));
+    return accounts().map(account=>{
+      const active=presence.filter(p=>p.partnerId===account.partnerId&&p.expires>now&&now-p.lastSeen<=90000);
+      return {id:account.partnerId,name:account.name,company:account.company,logo:account.logo,role:'Representante da organização',city:'Cadastro no Conecta Parceiros',category:'Organização cadastrada',online:active.length>0,illustrative:false,createdAt:account.createdAt,lastSeen:Math.max(0,...active.map(p=>p.lastSeen)),color:'#9b2544'};
+    }).sort((a,b)=>Number(b.online)-Number(a.online)||(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
+  }
   const notify=()=>{window.dispatchEvent(new Event('partner:data'))};
+  const notifyPresence=()=>{window.dispatchEvent(new Event('partner:presence'))};
   const locked=run=>window.navigator?.locks?.request?window.navigator.locks.request('aacd3d-partner-accounts',run):run();
   async function passwordHash(password,salt){
     const bytes=value=>Uint8Array.from(value,c=>c.charCodeAt(0));
@@ -47,7 +54,7 @@
     const presence=read(PRESENCE,{}),now=Date.now();
     Object.keys(presence).forEach(key=>{if(presence[key].expires<=now||now-presence[key].lastSeen>90000)delete presence[key]});
     presence[data.token]={partnerId:account.partnerId,lastSeen:now,expires:data.expires};
-    localStorage.setItem(PRESENCE,JSON.stringify(presence));notify();
+    localStorage.setItem(PRESENCE,JSON.stringify(presence));notifyPresence();
   }
   function leavePresence(){
     const data=readSession(),presence=read(PRESENCE,{});
@@ -139,10 +146,9 @@
     touchPresence,
     onlinePeople(){
       if(!employee()&&!session())return [];
-      const now=Date.now(),presence=Object.values(read(PRESENCE,{}));
-      const connected=accounts().filter(account=>presence.some(p=>p.partnerId===account.partnerId&&p.expires>now&&now-p.lastSeen<=90000));
-      return [...NETWORK.map(person=>({...person,online:true})),...connected.map(account=>({id:account.partnerId,name:account.name,company:account.company,logo:account.logo,role:'Parceiro da rede',city:'Conectado ao portal',online:true,color:'#9b2544'}))];
+      return registeredPeople().filter(person=>person.online);
     },
+    directoryPeople(){return employee()?[...registeredPeople(),...NETWORK.map(person=>({...person,online:false,illustrative:true}))]:[]},
     companies(){return employee()?accounts().map(publicAccount):[]},
     company(id){const account=accounts().find(a=>a.partnerId===id);return account&&(employee()||session()?.partnerId===id)?publicAccount(account):null},
     companyMarkup(id){const account=portal.company(id);return account?`<span class="partner-company-identity"><img class="partner-company-logo" src="${escape(account.logo)}" alt="Logo de ${escape(account.company)}"><strong>${escape(account.company)}</strong></span>`:''},
@@ -168,10 +174,30 @@
       const item=clean(data.item),type=clean(data.type),quantity=Number(data.quantity);
       if(!item||!type||!Number.isInteger(quantity)||quantity<1||quantity>100)throw new Error('Preencha o item, o tipo e uma quantidade de 1 a 100.');
       if(!TYPES.includes(type))throw new Error('Escolha um tipo de item válido.');
-      const model=await models.get(data.modelId);
-      if(!model)throw new Error('Selecione um modelo 3D da sua biblioteca.');
+      const requestKind=data.requestKind||'model',description=clean(data.description,2000);
+      if(!['model','suggestion'].includes(requestKind))throw new Error('Escolha como deseja enviar a solicitação.');
+      if(requestKind==='suggestion'&&description.length<10)throw new Error('Descreva a peça sugerida e sua finalidade com pelo menos 10 caracteres.');
+      const model=requestKind==='model'?await models.get(data.modelId):null;
+      if(requestKind==='model'&&!model)throw new Error('Selecione um modelo 3D da sua biblioteca.');
       if(!session())throw new Error('Sua sessão expirou. Entre novamente.');
-      return PRODUCTION.submitPartner({item,type,quantity,reference:clean(data.reference),description:clean(data.description,2000),model});
+      return PRODUCTION.submitPartner({item,type,quantity,reference:clean(data.reference),description,requestKind,model});
+    },
+    async attachModel(orderId,{file,modelId}={}){
+      if(!reviewer())throw new Error('Esta ação é exclusiva do funcionário na análise de solicitações.');
+      const order=orders().find(order=>order.id===orderId&&order.source==='partner');
+      if(!order||order.status!==PENDING||order.modelId)throw new Error('Esta solicitação não está aguardando um arquivo.');
+      if(file&&modelId)throw new Error('Envie um arquivo ou escolha um modelo da biblioteca.');
+      let record,uploaded=false;
+      if(file){
+        const ext=(file.name?.split('.').pop()||'').toLowerCase();
+        if(!['stl','obj','3mf'].includes(ext))throw new Error('Use um arquivo STL, OBJ ou 3MF.');
+        if(!file.size||file.size>50*1024*1024)throw new Error('Envie um arquivo não vazio de até 50 MB.');
+        record={id:crypto.randomUUID(),ownerId:order.partnerId,name:file.name,ext,size:file.size,createdAt:new Date().toISOString(),origin:'upload',uploadedBy:localStorage.getItem(APP.STORE.email),blob:file};
+        await query('put',record);uploaded=true;
+      }else record=APP.library.find(model=>model.id===modelId);
+      if(!record)throw new Error('Selecione um arquivo 3D ou um modelo da biblioteca.');
+      try{return await PRODUCTION.attachPartnerModel(orderId,record)}
+      catch(error){if(uploaded)await query('delete',record.id);throw error}
     },
     async enqueue(id,printerId){
       if(!employee())throw new Error('Esta ação é exclusiva do funcionário.');
@@ -194,5 +220,5 @@
     touchPresence();setInterval(()=>{try{touchPresence()}catch(error){console.error('Falha ao atualizar conexão.',error)}},25000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)touchPresence()});
   });
-  window.addEventListener('storage',event=>{if([ACCOUNTS,PRINTERS,PRESENCE].includes(event.key))notify()});
+  window.addEventListener('storage',event=>{if(event.key===PRESENCE)notifyPresence();else if([ACCOUNTS,PRINTERS].includes(event.key))notify()});
 })();

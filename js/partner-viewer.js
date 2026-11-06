@@ -228,7 +228,7 @@ function sendToProduction(){
   if(PARTNER.reviewing()){location.href='partner-review.html';return}
   if(!PARTNER.requirePartner()||loadedRecordId!==selectedRecord.id)return;
   sessionStorage.setItem('aacd3d_partner_model',selectedRecord.id);
-  location.href='partner-request.html';
+  location.href='partner-request.html?modo=modelo';
 }
 
 function bindUI(){

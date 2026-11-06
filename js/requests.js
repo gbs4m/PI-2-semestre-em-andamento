@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   try{const model=JSON.parse(localStorage.getItem('aacd3d_selected_model')||'null');if(model?.name){fileData={id:model.id,name:model.name,size:Number(model.size)||0,fromLibrary:true};showFile()}}catch{}
   function show(index){current=index;panels.forEach((panel,n)=>panel.classList.toggle('active',n===index));steps.forEach((step,n)=>{step.classList.toggle('active',n===index);step.classList.toggle('done',n<index)});window.scrollTo({top:0,behavior:document.body.classList.contains('reduced-motion')?'auto':'smooth'})}
   document.querySelectorAll('[data-next]').forEach(button=>button.addEventListener('click',()=>{
-    if(current===0&&(!$('patient').value.trim()||!$('type').value)){APP.toast('Preencha o nome do paciente e o tipo de prótese.','error');return}
+    if(current===0&&(!$('patient').value.trim()||!$('type').value)){APP.toast('Preencha o nome do paciente e o tipo de peça.','error');return}
     if(current===1&&!fileData){APP.toast('Selecione um arquivo 3D para continuar.','error');return}
     if(current===2&&!selectedPrinter){APP.toast('Selecione uma impressora para receber o pedido.','error');return}
     if(current===2)fillReview();show(Math.min(3,current+1));

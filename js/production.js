@@ -68,7 +68,7 @@
     });
     reconcile(data);
   }
-  function structural(data){return JSON.stringify({orders:data.orders.map(o=>[o.id,o.status,o.printerId,o.queuePosition]),printers:data.printers.map(p=>[p.id,p.connected,p.paused,p.status])})}
+  function structural(data){return JSON.stringify({orders:data.orders.map(o=>[o.id,o.status,o.printerId,o.queuePosition,o.modelId,o.needsModel]),printers:data.printers.map(p=>[p.id,p.connected,p.paused,p.status])})}
   let observedStructure=structural(state());
   function persist(before,after,reason){
     const oldPrinters=JSON.stringify(before.printers),oldOrders=JSON.stringify(before.orders),newPrinters=JSON.stringify(after.printers),newOrders=JSON.stringify(after.orders);
@@ -160,7 +160,15 @@
     approvePartner(id,printerId){return transaction('approve',(data,now)=>{
       const order=data.orders.find(o=>o.id===id);const printer=usablePrinter(data,printerId);
       if(!order||order.source!=='partner'||order.status!==PENDING)throw new Error('Esta solicitação já foi analisada ou não está disponível.');
+      if(!order.modelId||!order.file||order.needsModel)throw new Error('Anexe um modelo 3D antes de aprovar esta sugestão.');
       Object.assign(order,{status:'queue',printerId:printer.id,material:printer.material,progress:0,estimate:'Aguardando produção',queuedAt:iso(now),reviewedAt:iso(now),reviewedBy:localStorage.getItem(APP.STORE.email)});return order;
+    })},
+    attachPartnerModel(id,model){return transaction('attach',(data,now)=>{
+      const order=data.orders.find(order=>order.id===id&&order.source==='partner');
+      if(!order||order.status!==PENDING||order.modelId)throw new Error('Esta solicitação não está aguardando um arquivo.');
+      if(!model?.id||!model.name)throw new Error('Selecione um modelo 3D válido.');
+      Object.assign(order,{modelId:model.id,file:model.name,needsModel:false,modelAttachedAt:iso(now),modelAttachedBy:localStorage.getItem(APP.STORE.email)});
+      assignShortDuration(order);return order;
     })},
     moveQueued(id,printerId){return transaction('move',(data,now)=>{
       const printer=usablePrinter(data,printerId),order=data.orders.find(o=>o.id===id);
@@ -187,7 +195,9 @@
     })},
     submitPartner(fields){return transaction('request',(data,now)=>{
       const account=window.PARTNER?.session();if(!account)throw new Error('Sua sessão expirou. Entre novamente.');
-      const order={id:nextId(data.orders),item:fields.item,type:fields.type,quantity:fields.quantity,reference:fields.reference,description:fields.description,patient:fields.reference||'Não informado',partnerId:account.partnerId,company:account.company,requestedName:account.name,requestedBy:account.email,source:'partner',createdAt:iso(now),date:new Date(now).toLocaleDateString('pt-BR'),status:PENDING,progress:0,printerId:null,file:fields.model.name,modelId:fields.model.id,estimate:'Aguardando análise da equipe'};
+      const suggestion=fields.requestKind==='suggestion';
+      if(!suggestion&&(!fields.model?.id||!fields.model.name))throw new Error('Selecione um modelo 3D.');
+      const order={id:nextId(data.orders),item:fields.item,type:fields.type,quantity:fields.quantity,reference:fields.reference,description:fields.description,patient:fields.reference||'Não informado',partnerId:account.partnerId,company:account.company,requestedName:account.name,requestedBy:account.email,source:'partner',createdAt:iso(now),date:new Date(now).toLocaleDateString('pt-BR'),status:PENDING,progress:0,printerId:null,requestKind:suggestion?'suggestion':'model',needsModel:suggestion,file:suggestion?null:fields.model.name,modelId:suggestion?null:fields.model.id,estimate:suggestion?'Aguardando análise e modelo 3D':'Aguardando análise da equipe'};
       assignShortDuration(order);data.orders.unshift(order);return order;
     },{staff:false,sync:false})},
     submitEmployee(fields){return transaction('request',(data,now)=>{

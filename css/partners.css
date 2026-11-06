@@ -83,3 +83,25 @@
 .partner-company-logo{width:48px;height:48px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid #eae3de;padding:4px}.partner-company-identity{display:flex;align-items:center;gap:12px;margin-bottom:12px}.partner-printer-form{display:grid;gap:16px;max-width:600px}.partner-printer-form label{display:grid;gap:8px;font-weight:700}.partner-printer-form input{padding:12px;border:1px solid #ddd;border-radius:10px;font:inherit}.partner-printer-form [hidden]{display:none!important}
 
 .partner-account-identity{display:grid;gap:4px}.partner-account-identity strong{font-size:.76rem}.partner-account-identity small{font-size:.65rem;color:#9b847b}
+.partner-page [hidden]{display:none!important}
+.partner-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:28px}
+.partner-action-card{display:flex;align-items:start;gap:17px;padding:25px;background:#fff;border:1px solid #e8ddd6;border-radius:18px;transition:box-shadow .2s,border-color .2s}
+.partner-action-card:hover{border-color:#c57e90;box-shadow:0 10px 30px #7e304712}
+.partner-action-card.featured{background:#fff7f8;border-color:#e9c6d0}
+.partner-action-icon{display:grid;place-items:center;width:45px;height:45px;flex-shrink:0;border-radius:13px;background:#f7e7ec;color:#a71339;font-size:1.5rem}
+.partner-action-card strong{font-size:1rem;color:#49332e}.partner-action-card p{font-size:.8rem;color:#8b776d;line-height:1.7;margin:8px 0 14px}.partner-action-card div>span{font-size:.78rem;font-weight:800;color:#a71339}
+.partner-request-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:24px 0 8px;padding:0;border:0}
+.partner-request-modes legend{font-size:.8rem;font-weight:800;margin-bottom:12px;color:#645049}
+.partner-mode-card{display:flex;align-items:start;gap:10px;border:1px solid #e8ddd5;border-radius:14px;padding:17px;cursor:pointer;min-height:100px}
+.partner-mode-card:has(input:checked){border-color:#b10d39;background:#fff4f6;box-shadow:inset 0 0 0 1px #b10d39}
+.partner-mode-card input{accent-color:#b10d39;width:18px;height:18px;flex-shrink:0;margin:2px 0}
+.partner-mode-card:focus-within{outline:3px solid #e5a3b4;outline-offset:3px}.partner-mode-card strong{font-size:.83rem;display:block}.partner-mode-card small{display:block;font-size:.73rem;line-height:1.65;color:#8b776d;margin-top:6px}
+.partner-suggestion-note{padding:18px;border:1px solid #e8dad1;background:#faf5ef;border-radius:13px;margin:5px 0 24px}.partner-suggestion-note strong{font-size:.85rem;color:#684e41}.partner-suggestion-note p{margin:7px 0 0}
+.partner-suggestion-details{margin-top:10px;max-width:320px}.partner-suggestion-details summary{color:#a71339;font-weight:700;font-size:.76rem;cursor:pointer;padding:7px 0}.partner-suggestion-details p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem}
+.partner-review-card.needs-model{border-left:4px solid #be734a}.suggestion-badge{color:#86551c;background:#fff0d5;margin-bottom:7px}
+.partner-request-description{padding:18px 20px;background:#faf6f1;border-radius:12px}.partner-request-description>strong{font-size:.77rem;color:#6c5143}.partner-request-description p{margin-bottom:0}
+.partner-attach-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:20px;background:#fff7ed;border:1px dashed #ddc4a5;border-radius:14px;width:100%}
+.partner-attach-heading{grid-column:1/-1;display:grid;gap:6px;font-size:.85rem}.partner-attach-heading span,.partner-attach-form small,.partner-approval-form>small{font-size:.73rem;color:#917b6c}
+.partner-attach-form .form-group{min-width:0;max-width:none;margin:0}.partner-attach-form input[type=file]{width:100%;font-size:.75rem}.partner-attach-form>button{justify-self:start}
+.partner-approval-form{display:flex;align-items:end;gap:14px;flex-wrap:wrap;width:100%;padding-top:15px}.partner-approval-form>small{width:100%}
+@media(max-width:720px){.partner-quick-actions,.partner-request-modes,.partner-attach-form{grid-template-columns:1fr}.partner-action-card{padding:21px}.partner-approval-form{align-items:stretch}.partner-approval-form .form-group{max-width:none;width:100%}}

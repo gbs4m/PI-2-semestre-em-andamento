@@ -200,7 +200,7 @@
         ${navItem('partner-network.html','Pessoas online','◉','partner-network',current)}
         ${navItem('printers.html','Impressoras 3D','▣','printers',current)}
         ${navItem('tracking.html','Acompanhamento','◷','tracking',current)}
-        ${navItem('new-request.html','Nova Prótese','＋','new-request',current)}
+        ${navItem('new-request.html','Nova peça','＋','new-request',current)}
         ${navItem('orders.html','Meus Pedidos','☷','orders',current)}
         ${navItem('files.html','Arquivos 3D','◫','files',current)}
         <a href="#" data-placeholder><span class="side-icon">↻</span><span>Histórico</span></a>
