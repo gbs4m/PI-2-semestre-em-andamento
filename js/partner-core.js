@@ -135,6 +135,23 @@
       await query('delete',id);
     }
   };
+    // Liga a conta do parceiro (criada no navegador) a um parceiro no banco.
+  let apiPartnerPromise = null;
+  function ensureApiPartner(account) {
+    if (account.apiId) return Promise.resolve(account.apiId);
+    if (!apiPartnerPromise) {
+      apiPartnerPromise = API.post('/parceiros', {
+        nome: account.company,
+        contato: { email: account.email, responsavel: account.name }
+      }).then(created => {
+        const records = accounts().map(a =>
+          a.partnerId === account.partnerId ? { ...a, apiId: created._id } : a);
+        localStorage.setItem(ACCOUNTS, JSON.stringify(records));
+        return created._id;
+      }).catch(error => { apiPartnerPromise = null; throw error; });
+    }
+    return apiPartnerPromise;
+  }
   const portal={
     get account(){return session()},pending:PENDING,session,employee,reviewing,reviewer,requirePartner,requireEmployee,escape,models,logoPresets:LOGOS,
     async register({name,company,email,password,logo,logoPreset}){
@@ -173,7 +190,27 @@
     companyMarkup(id){const account=portal.company(id);return account?`<span class="partner-company-identity"><img class="partner-company-logo" src="${escape(account.logo)}" alt="Logo de ${escape(account.company)}" style="background:${logoBackground(account.logo)}"><strong>${escape(account.company)}</strong></span>`:''},
     partnerPrinters(){const account=session();if(!account)throw new Error('Entre como parceiro.');return read(PRINTERS,[]).filter(p=>p.partnerId===account.partnerId)},
     employeePrinters(){return employee()?read(PRINTERS,[]):[]},
+        async partnerPrintersApi(){
+      const account=session();if(!account)throw new Error('Entre como parceiro.');
+      const parceiroId=await ensureApiPartner(account);
+      const list=await API.get('/impressoras?parceiroId='+parceiroId);
+      return list.map(p=>({
+        id:p._id,name:p.nome,model:p.modelo,material:p.material,createdAt:p.criadoEm,
+        status:p.status,finishAt:p.jobAtual?.previsaoTerminoEm||null
+      }));
+    },
     async registerPrinter({name,model,material}){
+      const account=session();if(!account)throw new Error('Entre como parceiro.');
+      name=clean(name,100);model=clean(model,100);material=clean(material,100);
+      if(!name||!model||!material)throw new Error('Preencha nome, modelo e material da impressora.');
+      const parceiroId=await ensureApiPartner(account);
+      const p=await API.post('/impressoras',{parceiroId,nome:name,modelo:model,material});
+      // Cópia local (com o mesmo id do banco) pra o resto do front continuar funcionando
+      const printer={id:p._id,partnerId:account.partnerId,company:account.company,name,model,material,createdAt:p.criadoEm};
+      localStorage.setItem(PRINTERS,JSON.stringify([...read(PRINTERS,[]),printer]));
+      notify();return printer;
+    },
+    async registerPrinterAntiga({name,model,material}){
       const account=session();if(!account)throw new Error('Entre como parceiro.');
       name=clean(name,100);model=clean(model,100);material=clean(material,100);
       if(!name||!model||!material)throw new Error('Preencha nome, modelo e material da impressora.');
