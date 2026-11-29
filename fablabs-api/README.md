@@ -50,8 +50,11 @@ fablabs, impressoras 3D e o envio remoto de jobs de impressão.
 - `GET /usuarios/:id/jobs` — histórico de impressões do usuário (mais recentes primeiro)
 
 ### Impressoras
-- `GET /impressoras` — lista impressoras (filtros opcionais: `?status=livre` e/ou `?fablabId=...`)
-- `POST /impressoras` — cadastra uma impressora. Body: `{ "fablabId": "...", "nome": "...", "modelo": "..." }`
+- `GET /impressoras` — lista impressoras (filtros opcionais: `?status=livre`, `?fablabId=...`, `?parceiroId=...`)
+- `POST /impressoras` — cadastra uma impressora. Body:
+  `{ "parceiroId": "...", "fablabId": "...", "nome": "...", "modelo": "...", "material": "PLA" }`
+  Precisa de `nome` e de `parceiroId` ou `fablabId` (se vier só o fablab, o parceiro é herdado dele).
+  Retorna 409 se o parceiro já tiver uma impressora com o mesmo nome.
 - `POST /impressoras/:id/imprimir` — envia um job de impressão. Body:
   `{ "usuarioId": "...", "arquivoModelo": "url_do_gcode", "duracaoEstimadaMin": 120 }`
   O `usuarioId` agora é obrigatório e precisa ser de um usuário existente e ativo.

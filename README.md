@@ -1,4 +1,0 @@
-# AACD 3D Connect
-
-Este é o nosso projeto do segundo semestre do projeto integrador interdiciplinar pelo Instituto Mauá de Tecnologia.
-O projeto consiste em uma plataforma web que resolve a dificuldade de conectar as demandas de fabricação de soluções da Engenharia Clínica da AACD aos recursos de produção disponíveis. Seu público-alvo inclui a AACD, FabLabs universitários, voluntários técnicos e empresas de manufatura. O valor entregue é facilitar essa conexão, aproveitar a capacidade ociosa de impressão 3D e outros recursos de fabricação, reduzir desperdícios e agilizar o desenvolvimento de soluções que atendam às necessidades da área da saúde.

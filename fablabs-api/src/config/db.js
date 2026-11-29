@@ -23,6 +23,7 @@ async function connectDB() {
   // Garante os índices essenciais toda vez que o servidor sobe
   await db.collection("printers").createIndex({ status: 1 });
   await db.collection("printers").createIndex({ fablabId: 1 });
+  await db.collection("printers").createIndex({ parceiroId: 1 });
   await db.collection("printJobs").createIndex({ printerId: 1 });
   await db.collection("printJobs").createIndex({ status: 1 });
   await db.collection("printJobs").createIndex({ usuarioId: 1, enviadoEm: -1 });
