@@ -12,9 +12,19 @@ const DEMO=APP.library[0];
 let db;
 let selectedRecord=DEMO;
 let scene,camera,renderer,controls,modelRoot,grid,resizeObserver;
-let wireframe=false,autoRotate=true,gridVisible=true;
+let reducedMotion=!!window.ACCESSIBILITY?.preferences().reduced;
+let wireframe=false,autoRotate=!reducedMotion,gridVisible=true,rotationBeforeReduction=true;
 const $=id=>document.getElementById(id);
-window.addEventListener('aacd:accessibility',event=>{if(event.detail.reduced){autoRotate=false;if(controls)controls.autoRotate=false;$('rotateBtn')?.classList.remove('active')}});
+function applyMotionPreference(reduced){
+  if(reduced&&!reducedMotion)rotationBeforeReduction=autoRotate;
+  if(!reduced&&reducedMotion)autoRotate=rotationBeforeReduction;
+  reducedMotion=reduced;if(reduced)autoRotate=false;
+  if(controls){controls.autoRotate=autoRotate;controls.enableDamping=!reduced}
+  const button=$('rotateBtn');if(!button)return;
+  button.disabled=reduced;button.classList.toggle('active',autoRotate);button.setAttribute('aria-pressed',String(autoRotate));
+  button.title=reduced?'Rotação automática desativada em Reduzir movimentos':'Rotação automática';
+}
+window.addEventListener('aacd:accessibility',event=>applyMotionPreference(event.detail.reduced));
 
 async function openDB(){
   await APP.ready;
@@ -58,7 +68,7 @@ function initViewer(){
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
   controls=new OrbitControls(camera,renderer.domElement);
-  controls.enableDamping=true;
+  controls.enableDamping=!reducedMotion;
   controls.dampingFactor=.075;
   controls.minDistance=35;
   controls.maxDistance=1200;
@@ -251,7 +261,8 @@ function bindUI(){
   $('modelSearch').addEventListener('input',e=>renderLibrary(e.target.value));
   $('fitBtn').addEventListener('click',fitCamera);
   $('wireBtn').addEventListener('click',e=>{wireframe=!wireframe;e.currentTarget.classList.toggle('active',wireframe);modelRoot.traverse(o=>{if(o.isMesh&&o.material)o.material.wireframe=wireframe})});
-  $('rotateBtn').addEventListener('click',e=>{autoRotate=!autoRotate;e.currentTarget.classList.toggle('active',autoRotate)});
+  $('rotateBtn').addEventListener('click',()=>{if(reducedMotion)return;autoRotate=!autoRotate;applyMotionPreference(false)});
+  applyMotionPreference(!!window.ACCESSIBILITY?.preferences().reduced);
   $('gridBtn').addEventListener('click',e=>{gridVisible=!gridVisible;grid.visible=gridVisible;e.currentTarget.classList.toggle('active',gridVisible)});$('gridBtn').classList.add('active');
   $('sendProductionBtn').addEventListener('click',sendToProduction);$('downloadModelBtn').addEventListener('click',downloadSelected);$('deleteModelBtn').addEventListener('click',deleteSelected);
 }
