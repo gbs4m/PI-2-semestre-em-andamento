@@ -1,11 +1,10 @@
-const express = require("express");
 const { getDB } = require("../config/db");
 const { parseId, asyncHandler } = require("../utils/helpers");
 
-const router = express.Router();
+const routes = [];
 
 // Listar todos os fablabs (opcionalmente filtrando por parceiro)
-router.get(
+routes.push(["GET",
   "/",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -20,10 +19,10 @@ router.get(
     const fablabs = await db.collection("fablabs").find(filtro).toArray();
     res.json(fablabs);
   })
-);
+]);
 
 // Criar um novo fablab vinculado a um parceiro
-router.post(
+routes.push(["POST",
   "/",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -52,6 +51,6 @@ router.post(
 
     res.status(201).json({ _id: resultado.insertedId, nome, parceiroId });
   })
-);
+]);
 
-module.exports = router;
+module.exports = routes;

@@ -1,12 +1,11 @@
-const express = require("express");
 const { getDB } = require("../config/db");
 const { parseId, asyncHandler } = require("../utils/helpers");
 
-const router = express.Router();
+const routes = [];
 
 // Listar impressoras (filtros opcionais: status, fablabId, parceiroId)
 // Ex: GET /impressoras?status=livre&parceiroId=...
-router.get(
+routes.push(["GET",
   "/",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -29,12 +28,12 @@ router.get(
     const impressoras = await db.collection("printers").find(filtro).toArray();
     res.json(impressoras);
   })
-);
+]);
 
 // Cadastrar uma nova impressora
 // Body: { parceiroId e/ou fablabId, nome, modelo, material }
 // A impressora pertence a um parceiro (direto) e, opcionalmente, a um fablab.
-router.post(
+routes.push(["POST",
   "/",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -97,11 +96,11 @@ router.post(
     const resultado = await db.collection("printers").insertOne(impressora);
     res.status(201).json({ _id: resultado.insertedId, ...impressora });
   })
-);
+]);
 
 // Enviar um job de impressão para uma impressora livre
 // Body esperado: { usuarioId, arquivoModelo, duracaoEstimadaMin }
-router.post(
+routes.push(["POST",
   "/:id/imprimir",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -182,11 +181,11 @@ router.post(
       previsaoTerminoEm: previsaoTermino
     });
   })
-);
+]);
 
 // Marcar impressora como livre novamente (chamado pelo OctoPrint/Moonraker
 // ou por quem estiver monitorando a impressora quando o job terminar)
-router.post(
+routes.push(["POST",
   "/:id/finalizar",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -214,6 +213,6 @@ router.post(
 
     res.json({ status: "livre" });
   })
-);
+]);
 
-module.exports = router;
+module.exports = routes;

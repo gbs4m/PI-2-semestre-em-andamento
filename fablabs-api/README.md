@@ -1,6 +1,6 @@
 # API - Sistema de FabLabs e Impressoras 3D
 
-API inicial em Node.js + Express + MongoDB Atlas para gerenciar parceiros,
+API inicial em Node.js nativo + MongoDB Atlas para gerenciar parceiros,
 fablabs, impressoras 3D e o envio remoto de jobs de impressão.
 
 ## Como rodar

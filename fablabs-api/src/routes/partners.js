@@ -1,21 +1,20 @@
-const express = require("express");
 const { getDB } = require("../config/db");
 const { parseId, asyncHandler } = require("../utils/helpers");
 
-const router = express.Router();
+const routes = [];
 
 // Listar todos os parceiros
-router.get(
+routes.push(["GET",
   "/",
   asyncHandler(async (req, res) => {
     const db = getDB();
     const partners = await db.collection("partners").find().toArray();
     res.json(partners);
   })
-);
+]);
 
 // Criar um novo parceiro
-router.post(
+routes.push(["POST",
   "/",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -33,10 +32,10 @@ router.post(
 
     res.status(201).json({ _id: resultado.insertedId, nome, contato });
   })
-);
+]);
 
 // Buscar um parceiro específico
-router.get(
+routes.push(["GET",
   "/:id",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -50,6 +49,6 @@ router.get(
 
     res.json(partner);
   })
-);
+]);
 
-module.exports = router;
+module.exports = routes;

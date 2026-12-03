@@ -9,12 +9,12 @@ document.addEventListener('DOMContentLoaded',()=>{
   const buttons=[...document.querySelectorAll('[data-login-role]')];
   let role='employee';
   function clearError(){error.hidden=true;email.removeAttribute('aria-invalid');password.removeAttribute('aria-invalid')}
-  function fillDemo(){email.value=profiles[role].email;password.value=profiles[role].password;clearError()}
+  function resetCredentials(){email.value=profiles[role].email;password.value=profiles[role].password;clearError()}
   function selectProfile(next,updateUrl=true){
     role=next==='partner'?'partner':'employee';const profile=profiles[role];
     document.body.classList.toggle('is-partner',role==='partner');
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.loginRole===role)));
-    const copy={loginBrand:profile.brand,loginKicker:profile.kicker,loginHeroTitle:profile.hero,loginHeroDescription:profile.heroDescription,loginGreeting:profile.greeting,loginTitle:profile.title,loginDescription:profile.description,loginEmailLabel:profile.emailLabel,loginDemoLabel:profile.demo,loginDemoEmail:profile.email,loginDemoPassword:profile.password,loginSecurity:profile.security};
+    const copy={loginBrand:profile.brand,loginKicker:profile.kicker,loginHeroTitle:profile.hero,loginHeroDescription:profile.heroDescription,loginGreeting:profile.greeting,loginTitle:profile.title,loginDescription:profile.description,loginEmailLabel:profile.emailLabel,loginSecurity:profile.security};
     Object.entries(copy).forEach(([id,value])=>$(id).textContent=value);
     $('loginProfileIcon').innerHTML=`<i data-lucide="${profile.icon}"></i>`;
     $('loginBadges').innerHTML=profile.badges.map(([icon,label])=>`<span><i data-lucide="${icon}"></i> ${label}</span>`).join('');
@@ -22,15 +22,14 @@ document.addEventListener('DOMContentLoaded',()=>{
     email.placeholder=profile.placeholder;password.type='password';$('remember').checked=false;
     $('togglePassword').setAttribute('aria-label','Mostrar senha');$('togglePassword').setAttribute('aria-pressed','false');
     $('loginEmployeeHelp').hidden=role==='partner';
-    $('loginDemoBox').hidden=role==='partner';$('partnerRegisterLink').hidden=role!=='partner';
+    $('partnerRegisterLink').hidden=role!=='partner';
     $('partnerRegisterForm').hidden=true;form.hidden=false;
     document.body.classList.toggle('is-registering',false);
     document.title=role==='partner'?'Conecta Parceiros | Entrar':'Funcionário | AACD 3D Connect';
-    fillDemo();window.lucide?.createIcons();
+    resetCredentials();window.lucide?.createIcons();
     if(updateUrl){const params=new URLSearchParams(location.search);params.set('perfil',profile.param);history.replaceState(null,'',location.pathname+'?'+params.toString())}
   }
   buttons.forEach(button=>button.addEventListener('click',()=>selectProfile(button.dataset.loginRole)));
-  $('fillDemo').addEventListener('click',()=>{fillDemo();email.focus()});
   form.addEventListener('input',clearError);
   $('togglePassword').addEventListener('click',()=>{
     const show=password.type==='password';password.type=show?'text':'password';

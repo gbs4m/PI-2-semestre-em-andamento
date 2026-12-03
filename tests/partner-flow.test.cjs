@@ -51,6 +51,20 @@ function client(shared,pathname='/partner.html',search=''){
     location:{pathname,search,replace(url){this.redirect=url}},
     document:{addEventListener(){}},
     addEventListener:events.addEventListener.bind(events),dispatchEvent:events.dispatchEvent.bind(events)};
+  // Model the existing API contract in these browser-unit tests without a real database.
+  const api=shared.api||(shared.api={partners:[],printers:[]});
+  context.API={
+    async post(route,body){
+      const id=webcrypto.randomUUID().replaceAll('-','').slice(0,24),createdAt=new shared.ClockDate().toISOString();
+      if(route==='/parceiros'){const partner={_id:id,...body,criadoEm:createdAt};api.partners.push(partner);return partner}
+      if(route==='/impressoras'){
+        if(api.printers.some(p=>p.parceiroId===body.parceiroId&&p.nome.toLowerCase()===body.nome.toLowerCase()))throw new Error('Já existe uma impressora com esse nome.');
+        const printer={_id:id,...body,criadoEm:createdAt,status:'livre',jobAtual:null};api.printers.push(printer);return printer;
+      }
+      throw new Error('Rota inesperada no teste: '+route);
+    },
+    async get(route){const query=new URLSearchParams(route.split('?')[1]);return api.printers.filter(p=>p.parceiroId===query.get('parceiroId'))}
+  };
   context.window=context;vm.createContext(context);vm.runInContext(originalCore,context);vm.runInContext(accessibilityCore,context);vm.runInContext(productionCore,context);vm.runInContext(partnerCore,context);vm.runInContext(trackingCore,context);return context;
 }
 function fixture({fresh=false}={}){
@@ -240,7 +254,8 @@ test('main login starts with the employee demo filled and opens the employee das
 test('partner switch starts empty and signs in using a newly registered company',async()=>{
   const screen=loginScreen();screen.buttons[1].click();
   assert.equal(screen.elements.get('email').value,'');assert.equal(screen.elements.get('password').value,'');
-  assert.equal(screen.elements.get('loginDemoBox').hidden,true);
+  assert.equal(screen.elements.has('loginDemoBox'),false);
+  assert.equal(screen.elements.has('fillDemo'),false);
   assert.equal(screen.elements.get('partnerRegisterLink').hidden,false);
   await signInPartner(screen.context);screen.context.PARTNER.logout();
   screen.elements.get('email').value='parceiro@aacd3d.com';screen.elements.get('password').value='Parceiro@2026';

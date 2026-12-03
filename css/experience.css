@@ -36,6 +36,7 @@
 .dashboard-v2 .dash-v2-image-chip{position:static;inset:auto;width:100%;background:#fff5ed;color:#70534a;border-radius:0;padding:13px 17px;box-shadow:none}
 .printer-photo{margin:7px 0 19px;border:1px solid #e9dfd6;border-radius:17px;overflow:hidden;background:#f4ece5}
 .printer-photo img{width:100%;height:238px;object-fit:cover}
+.printer-institution img{object-fit:contain;padding:36px clamp(26px,6vw,64px)}
 .printer-photo-caption{display:flex;align-items:center;gap:8px;padding:11px 14px;font-size:.7rem;color:#776259;background:#fbf7f2}
 .printer-photo-caption:before{content:'';width:7px;height:7px;border-radius:50%;background:#baa99e;flex-shrink:0}
 .printer-photo-caption.running:before{background:#27a468;box-shadow:0 0 0 4px #27a46812}

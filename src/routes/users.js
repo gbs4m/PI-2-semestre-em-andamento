@@ -1,13 +1,12 @@
-const express = require("express");
 const { getDB } = require("../config/db");
 const { parseId, asyncHandler } = require("../utils/helpers");
 
-const router = express.Router();
+const routes = [];
 
 const PAPEIS_VALIDOS = ["usuario", "operador", "admin"];
 
 // Listar usuários (filtros opcionais: ?papel=operador&fablabId=...)
-router.get(
+routes.push(["GET",
   "/",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -23,11 +22,11 @@ router.get(
     const usuarios = await db.collection("users").find(filtro).toArray();
     res.json(usuarios);
   })
-);
+]);
 
 // Criar um usuário
 // Body: { nome, email, papel (opcional), fablabId (opcional) }
-router.post(
+routes.push(["POST",
   "/",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -77,10 +76,10 @@ router.post(
       throw erro;
     }
   })
-);
+]);
 
 // Buscar um usuário específico
-router.get(
+routes.push(["GET",
   "/:id",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -94,10 +93,10 @@ router.get(
 
     res.json(usuario);
   })
-);
+]);
 
 // Histórico de impressões de um usuário (mais recentes primeiro)
-router.get(
+routes.push(["GET",
   "/:id/jobs",
   asyncHandler(async (req, res) => {
     const db = getDB();
@@ -112,6 +111,6 @@ router.get(
 
     res.json(jobs);
   })
-);
+]);
 
-module.exports = router;
+module.exports = routes;
